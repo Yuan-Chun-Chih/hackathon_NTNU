@@ -59,6 +59,10 @@ const availableSceneVideos = new Set([
   '07-kyubey-entrance',
   '08-tear-the-contract',
   '09-fullbody-transform',
+  '10-popup-receipt',
+  '11-tutorial-references',
+  '12-mirror-filter-shatter',
+  '13-kyubey-shells-awake',
 ]);
 let endingEggTimer;
 let endingVanishTimer;
@@ -2123,10 +2127,10 @@ function startFight() {
     if (finalActive) renderFinalAct();
     else if (!resumed) void requestMonsterReaction({ trigger: 'opening' });
   };
-  if (!resumed) {
+  if (!resumed || (reflected && chapter.id === 'mirror')) {
     startMonsterIntro({
-      frames: !reflected && chapter.frames,
-      screenTear: chapter.id === 'mirror',
+      frames: reflected && chapter.id === 'mirror' ? 'mirrorShatter' : (!reflected && chapter.frames),
+      screenTear: chapter.id === 'mirror' && !reflected,
       sprite: reflected ? chapter.secondSprite : chapter.sprite,
       room: chapter.room,
       orderLabel: reflected ? `${chapter.room} · 鏡面反轉` : (chapter.orderLabel || chapter.room),
@@ -2493,7 +2497,7 @@ function renderFinalAct(withEntrance = false) {
     showMonsterSpeech({ text: act.line, tone: 'revealing' });
   };
   if (withEntrance) {
-    startMonsterIntro({ sprite: act.sprite, room: finalChapter.room, orderLabel: `${index} / ${finalChapter.acts.length}`,
+    startMonsterIntro({ frames: battle.actIndex >= 1 ? 'kyubeyAwake' : undefined, sprite: act.sprite, room: finalChapter.room, orderLabel: `${index} / ${finalChapter.acts.length}`,
       enemyName: act.title, epithet: finalChapter.epithet, glowColor: finalChapter.glowColor, durationMs: 1550, onComplete: speak });
   } else speak();
 }

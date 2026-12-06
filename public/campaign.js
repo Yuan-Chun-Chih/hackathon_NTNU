@@ -11,6 +11,10 @@ export const sceneFrames = {
   surety: '07-kyubey-entrance',
   tear: '08-tear-the-contract',
   fullbodyTransform: '09-fullbody-transform',
+  popupReceipt: '10-popup-receipt',
+  tutorialIntro: '11-tutorial-references',
+  mirrorShatter: '12-mirror-filter-shatter',
+  kyubeyAwake: '13-kyubey-shells-awake',
 };
 export const prologue = [
   {
@@ -19,7 +23,7 @@ export const prologue = [
     detail: '螢幕中央跳出粉紅彈窗：「恭喜錄取臨時魔法少女」。試試直接按彈窗右上角的 × 關掉它。',
   },
   {
-    image: 'prologue-return-room', motion: 'right', sound: 'popup', title: '謝謝你按下同意',
+    image: 'prologue-return-room', frames: 'popupReceipt', motion: 'right', sound: 'popup', title: '謝謝你按下同意',
     text: '我按了右上角的 ×。視窗沒有消失，反而從電腦縫裡吐出一張長長的契約收據，印著我剛才隨口抱怨的那句話。',
     detail: '願望：「能不能找個人替我上明天的早八？」狀態：已派員。',
   },
@@ -52,7 +56,7 @@ export const prologue = [
 
 export const chapters = [
   {
-    id: 'tutorial', unlock: 'fire', isTutorial: true,
+    id: 'tutorial', unlock: 'fire', isTutorial: true, frames: 'tutorialIntro',
     room: '星光變身試煉場', background: 'arena-tutorial', orderLabel: '新手訓練 · 第一頁',
     enemy: '參考文獻稻草偶', epithet: '十四公尺報告的最後一頁',
     glowColor: '#d6b27a', sprite: 'tutorial-dummy', origin: [.50, .36], seals: 1, maxHp: 110, mechanic: 'tutorial',
