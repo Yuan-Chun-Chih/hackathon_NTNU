@@ -4,7 +4,7 @@ import { BattleEffects, spellTravelMs } from './effects.js';
 import { mirrorCollision } from './mirror-collision.js';
 import { CorridorWalk } from './walk.js';
 import { chapters, finalChapter, prologue, redemption, sceneFrames } from './campaign.js';
-import { battleBonuses, consumableSpec } from './item-traits.js';
+import { battleBonuses, consumableSpec, matchWeaponArchetype } from './item-traits.js';
 import { AbyssalAudioEngine, BGM_TRACKS, SFX_MAP, VOICE_MAP } from './audioEngine.js';
 import { AUTO_SLOT, MANUAL_SLOTS, ALL_SLOTS, SLOT_META, readSlot, listSlots, writeSlot, deleteSlot, formatSaveTime } from './storage.js';
 
@@ -21,7 +21,13 @@ const arena = $('#arena');
 const reflectedMonsterOrigin = [.50, .35];
 const enemySprite = $('#enemy-sprite');
 const enemyVitals = $('#enemy-vitals');
-const combatControls = $('.combat-controls');
+const battleVitalsDock = $('#battle-vitals-dock');
+const skillStrip = $('#skill-strip');
+const analyzingVeil = $('#analyzing-veil');
+const lightningLanes = $('#lightning-lanes');
+const phase2Banner = $('#phase2-banner');
+const sysMenuTrigger = $('#sys-menu-trigger');
+const sysMenu = $('#sys-menu');
 const mirrorContacts = $('#mirror-contacts');
 const video = $('#camera');
 const mirror = $('#mirror');
@@ -78,11 +84,11 @@ const availableSceneVideos = new Set([
 let endingEggTimer;
 let endingVanishTimer;
 const spellGestures = {
-  fire: { pose: 'open', label: '張掌', use: '蓄滿容易破招，命中後持續灼燒。', key: '1' },
-  lightning: { pose: 'victory', label: '食指和中指比 V', use: '很快達到破招門檻，適合抓住短破綻。', key: '2' },
-  water: { pose: 'point', label: '單伸食指朝上', use: '浸濕敵人，下一次有效雷擊增加三成傷害。', key: '3' },
-  stone: { pose: 'thumb', label: '握拳豎起拇指', use: '命中後短暫形成護壁。', key: '4' },
-  wind: { pose: 'three', label: '伸出食指、中指、無名指', use: '最快蓄力，適合閃過抓擊後立即反擊。', key: '5' },
+  fire: { pose: 'open', emoji: '🖐️', label: '🖐️', use: '超長蓄力巨額爆發＋灼燒' },
+  lightning: { pose: 'victory', emoji: '✌️', label: '✌️', use: '確認後右👉/👈/☝️指定方位落雷暴擊' },
+  water: { pose: 'point', emoji: '☝️', label: '☝️', use: '緩速敵勢並浸濕（搭雷印增傷）' },
+  stone: { pose: 'thumb', emoji: '👍', label: '👍', use: '蓄力自帶霸體減傷＋護盾反震' },
+  wind: { pose: 'three', emoji: '🤟', label: '🤟', use: '極速揮掌連斬，可切開抓擊' },
 };
 const guidePortraits = ['calm', 'alert', 'grief', 'relief'];
 const motionChapters = new Set(['bells', 'flood', 'mirror', 'archive']);
@@ -130,10 +136,12 @@ const modes = {
   veil: { gesture: '握拳、捏合' },
 };
 const samples = [
-  { objectName: '不鏽鋼湯匙', title: '匙面折光', effect: 'reflect', material: 'metal', sizeClass: 'small', dominantColor: '#BBC8D4', application: '把亮面對著補光，將光束折回鏡牆。' },
-  { objectName: '鑰匙圈', title: '回聲誘導', effect: 'lure', material: 'metal', sizeClass: 'small', dominantColor: '#BC9C6F', personalItem: true, soundSource: true, application: '放大金屬環的聲響，把怪物引向側面。' },
-  { objectName: '瓦楞紙板', title: '紙幕突襲', effect: 'veil', material: 'paper-wood', sizeClass: 'large', dominantColor: '#B68354', opaque: true, application: '用不透光的寬紙板截住光線，趁對手失焦追擊。' },
-  { objectName: '透明水瓶', title: '瓶壁水霧', effect: 'reflect', material: 'plastic', sizeClass: 'medium', dominantColor: '#98C2D7', consumableKind: 'steam_douse', application: '用瓶壁湧出的水霧抹掉倒影，讓對手打向空位。' },
+  { objectName: '不鏽鋼湯匙', title: '匙面折光', effect: 'reflect', material: 'metal', sizeClass: 'small', dominantColor: '#BBC8D4', luminosity: 88, sharpness: 64, heft: 48, application: '把亮面對著補光，將光束折回鏡牆。' },
+  { objectName: '鑰匙圈', title: '回聲誘導', effect: 'lure', material: 'metal', sizeClass: 'small', dominantColor: '#BC9C6F', luminosity: 65, sharpness: 70, heft: 40, personalItem: true, soundSource: true, application: '放大金屬環的聲響，把怪物引向側面。' },
+  { objectName: '瓦楞紙板', title: '紙幕突襲', effect: 'veil', material: 'paper-wood', sizeClass: 'large', dominantColor: '#B68354', luminosity: 18, sharpness: 35, heft: 68, opaque: true, application: '用不透光的寬紙板截住光線，趁對手失焦追擊。' },
+  { objectName: '透明水瓶', title: '瓶壁水霧', effect: 'reflect', material: 'plastic', sizeClass: 'medium', dominantColor: '#98C2D7', luminosity: 70, sharpness: 38, heft: 54, consumableKind: 'steam_douse', application: '用瓶壁湧出的水霧抹掉倒影，讓對手打向空位。' },
+  { objectName: '不鏽鋼保溫杯', title: '早八續命重槌', effect: 'reflect', material: 'metal', sizeClass: 'large', dominantColor: '#D67A4B', luminosity: 60, sharpness: 30, heft: 92, consumableKind: 'burst_forge', application: '沉重杯身砸開結界護盾，引爆二段震盪。' },
+  { objectName: '金屬直尺', title: '割頁快刃', effect: 'lure', material: 'metal', sizeClass: 'small', dominantColor: '#A8D2DF', luminosity: 76, sharpness: 94, heft: 28, application: '以細長俐落邊緣高速揮斬，打出疾風連段。' },
 ];
 
 let vision = false;
@@ -192,16 +200,28 @@ let vnTypeTimer = null;
 let vnFullText = '';
 let vnTyping = false;
 let vnShownFirstCue = false;
+let vnSession = null; // Unified in-game VN dialogue session
 let showcaseContext = null;
 let onboardingCompleted = false;
 let tutorialPhase = null; // null | 'manuscript-open' | 'manuscript-close' | 'dual-logic' | 'guard-drill' | 'cast-drill'
 let newSpellDrill = null; // null | { chapter, spell, charge: number }
 let manuscriptSubMode = 'main'; // 'main' | 'save' | 'load'
 let manuscriptToastTimer = null;
-let menuGestureHold = { scope: '', pose: '', since: 0, el: null, latched: false };
+let menuGestureHold = { scope: '', pose: '', since: 0, el: null, latched: false, lastTickAt: 0 };
+let confirmGestureHold = { mode: '', since: 0, lastTickAt: 0 };
+let manuscriptFistHold = { since: 0, lastTickAt: 0 };
+let lastMenuSelectedEl = null;
+let prevChargeElement = 'none';
+let prevInterruptReady = false;
+let prevGuarding = true;
+let lastHintRenderedAt = 0;
+let lastHintPriority = 0;
+let lightningAimHover = { lane: null, since: 0 };
 let cachedHandPos = { leftPos: [0.22, 0.74], rightPos: [0.78, 0.74] };
 let vitalsDirty = true;
 const MENU_HOLD_MS = 1500;
+const CONFIRM_HOLD_MS = 1500;
+const MANUSCRIPT_BACK_MS = 1200;
 const reducedMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 let trackedHands = { left: null, right: null };
 let pairedHands = false;
@@ -271,6 +291,10 @@ function playSound(kind, volume = 1, options) {
   if (soundOn && SFX_MAP[mapped]) void audio.playSfx(mapped, volume, options).catch(() => {});
 }
 
+function playGestureSfx(kind, options) {
+  if (soundOn) audio.playGestureSfx(kind, options);
+}
+
 function stopVoice() {
   audio.stopVoice();
   duckScore();
@@ -289,7 +313,7 @@ async function unlockAudioAndScore() {
     audio.setMuted(false);
     const button = $('#sound');
     button.setAttribute('aria-pressed', 'true');
-    button.textContent = '關閉聲音';
+    button.textContent = '🔇 關閉聲音';
     updateScore();
     duckScore();
     void Promise.allSettled([...new Set([...Object.values(SFX_MAP), ...Object.values(VOICE_MAP)])].map((file) => audio.loadBuffer(file)));
@@ -379,7 +403,9 @@ function askConfirm(title, message) {
     $('#confirm-title').textContent = title;
     $('#confirm-message').textContent = message;
     confirmDialog.returnValue = '';
+    resetConfirmGestureHold();
     const onClose = () => {
+      resetConfirmGestureHold();
       const ok = confirmDialog.returnValue === 'confirm';
       confirmDialog.returnValue = '';
       resolve(ok);
@@ -387,6 +413,58 @@ function askConfirm(title, message) {
     confirmDialog.addEventListener('close', onClose, { once: true });
     confirmDialog.showModal();
   });
+}
+
+function resetConfirmGestureHold() {
+  confirmGestureHold = { mode: '', since: 0, lastTickAt: 0 };
+  const okBtn = $('#confirm-ok-btn');
+  const cancelBtn = $('#confirm-cancel-btn');
+  const okBar = $('#confirm-ok-bar');
+  const cancelBar = $('#confirm-cancel-bar');
+  if (okBtn) delete okBtn.dataset.holding;
+  if (cancelBtn) delete cancelBtn.dataset.holding;
+  if (okBar) okBar.style.setProperty('--hold-pct', '0%');
+  if (cancelBar) cancelBar.style.setProperty('--hold-pct', '0%');
+}
+
+function handleConfirmDialogGestures(hands, now) {
+  if (!confirmDialog?.open) return false;
+  const hasOk = hands.some((h) => h.pose === 'pinch');
+  const hasFist = !hasOk && hands.some((h) => h.pose === 'fist');
+  const mode = hasOk ? 'confirm' : hasFist ? 'cancel' : '';
+  if (!mode) {
+    resetConfirmGestureHold();
+    return true;
+  }
+  if (confirmGestureHold.mode !== mode) {
+    resetConfirmGestureHold();
+    confirmGestureHold = { mode, since: now, lastTickAt: now };
+    playGestureSfx('select');
+  }
+  const elapsed = now - confirmGestureHold.since;
+  const pct = Math.min(100, Math.round((elapsed / CONFIRM_HOLD_MS) * 100));
+  const okBtn = $('#confirm-ok-btn');
+  const cancelBtn = $('#confirm-cancel-btn');
+  const okBar = $('#confirm-ok-bar');
+  const cancelBar = $('#confirm-cancel-bar');
+  if (mode === 'confirm') {
+    if (okBtn) okBtn.dataset.holding = 'true';
+    if (okBar) okBar.style.setProperty('--hold-pct', `${pct}%`);
+  } else {
+    if (cancelBtn) cancelBtn.dataset.holding = 'true';
+    if (cancelBar) cancelBar.style.setProperty('--hold-pct', `${pct}%`);
+  }
+  if (now - confirmGestureHold.lastTickAt >= 280) {
+    confirmGestureHold.lastTickAt = now;
+    playGestureSfx('hold-tick', { progress: pct / 100 });
+  }
+  if (elapsed >= CONFIRM_HOLD_MS) {
+    resetConfirmGestureHold();
+    readyAt = now + 700;
+    playGestureSfx(mode === 'confirm' ? 'ok' : 'back');
+    confirmDialog.close(mode);
+  }
+  return true;
 }
 
 function showManuscriptToast(text) {
@@ -413,8 +491,8 @@ function setManuscriptView(mode = 'main') {
   if (slotPanel) slotPanel.hidden = mode === 'main';
   if (hint) {
     hint.textContent = mode === 'main'
-      ? '左手比 1／2／3 選取 ＋ 右手張掌 1.5 秒確認'
-      : '左手比 1／2／3 選槽位 ＋ 右手張掌 1.5 秒確認（左手握拳返回）';
+      ? '左 ☝️✌️🤟 選取 ＋ 右 🖐️ 1.5s 確認 ｜ ✊ 返回畫面'
+      : '左 ☝️✌️🤟 選槽位 ＋ 右 🖐️ 1.5s 確認 ｜ ✊ 返回選項';
   }
   if (mode !== 'main') {
     $('#manuscript-slot-heading').textContent = mode === 'save' ? '選擇儲存槽位' : '選擇載入槽位';
@@ -743,7 +821,8 @@ function clearMenuGestureHold() {
     const fill = menuGestureHold.el.querySelector('.gesture-hold-bar i');
     if (fill) fill.style.setProperty('--hold-pct', '0%');
   }
-  menuGestureHold = { scope: '', pose: '', since: 0, el: null, latched: false };
+  menuGestureHold = { scope: '', pose: '', since: 0, el: null, latched: false, lastTickAt: 0 };
+  lastMenuSelectedEl = null;
 }
 
 function handleMenuGestures(scope, now) {
@@ -764,55 +843,64 @@ function handleMenuGestures(scope, now) {
       if (fill) fill.style.setProperty('--hold-pct', '0%');
     }
   }
-  if (!matched) {
-    menuGestureHold = { scope, pose: '', since: 0, el: null, latched: false };
-    return;
+  if (matched !== lastMenuSelectedEl) {
+    lastMenuSelectedEl = matched;
+    if (matched) playGestureSfx('select');
   }
-  // In manuscript slots, left fist alone for 750ms also returns cleanly
-  if (scope === 'manuscript-slots' && leftPose === 'fist') {
-    if (menuGestureHold.el !== matched) {
-      menuGestureHold = { scope, pose: leftPose, since: now, el: matched, latched: false };
-    } else if (!menuGestureHold.latched && now - menuGestureHold.since >= 750) {
-      menuGestureHold.latched = true;
-      readyAt = now + 600;
-      setManuscriptView('main');
-    }
+  if (!matched) {
+    menuGestureHold = { scope, pose: '', since: 0, el: null, latched: false, lastTickAt: 0 };
     return;
   }
   if (rightPose !== 'open') {
     const fill = matched.querySelector('.gesture-hold-bar i');
     if (fill) fill.style.setProperty('--hold-pct', '0%');
-    menuGestureHold = { scope, pose: leftPose, since: 0, el: matched, latched: false };
+    menuGestureHold = { scope, pose: leftPose, since: 0, el: matched, latched: false, lastTickAt: 0 };
     return;
   }
   if (menuGestureHold.el !== matched || !menuGestureHold.since) {
-    menuGestureHold = { scope, pose: leftPose, since: now, el: matched, latched: false };
+    menuGestureHold = { scope, pose: leftPose, since: now, el: matched, latched: false, lastTickAt: now };
   }
   if (menuGestureHold.latched) return;
   const elapsed = now - menuGestureHold.since;
   const pct = Math.min(100, Math.round((elapsed / MENU_HOLD_MS) * 100));
   const fill = matched.querySelector('.gesture-hold-bar i');
   if (fill) fill.style.setProperty('--hold-pct', `${pct}%`);
+  if (now - menuGestureHold.lastTickAt >= 280) {
+    menuGestureHold.lastTickAt = now;
+    playGestureSfx('hold-tick', { progress: pct / 100 });
+  }
   if (elapsed >= MENU_HOLD_MS) {
     menuGestureHold.latched = true;
     if (fill) fill.style.setProperty('--hold-pct', '0%');
     readyAt = now + 750;
-    playSound('ready', .62);
+    playGestureSfx('ok');
     matched.click();
   }
 }
 
 function openManuscript(lesson = null) {
-  if (manuscript.open || guide.open || document.body.dataset.screen === 'title' || document.body.dataset.intro || battle?.phase === 'won') return;
+  if (manuscript.open || guide.open || document.body.dataset.screen === 'title' || document.body.dataset.screen === 'analyzing' || document.body.dataset.intro || battle?.phase === 'won') return;
   dismissSpeaker();
   pendingLesson = lesson;
   manuscript.dataset.lesson = String(Boolean(lesson));
-  $('#manuscript-chapter').textContent = lesson ? `${lesson.room} · 新法術` : '已學會的法術與選項';
+  $('#manuscript-chapter').textContent = lesson ? `${lesson.room} · 新法術` : '專屬武器、法術與選項';
   $('#manuscript-title').textContent = lesson ? SPELLS[lesson.unlock].name : '變身手冊';
-  $('#manuscript-close').textContent = '雙手 OK 收起';
+  $('#manuscript-close').textContent = '👌👌 或 ✊ 1.2s 返回畫面';
   $('#manuscript-rule').textContent = unlockedSpells.length
     ? (currentChapter().rule || currentChapter().arrival)
-    : '尚未解鎖法術。完成掃描登記與前導教學後，法術手勢會收錄於此。';
+    : '完成掃描登記與教學後，法術與專屬武器會收錄於此。';
+
+  const weaponBox = $('#manuscript-weapon');
+  if (weaponBox) {
+    if (equipment) {
+      const w = matchWeaponArchetype(equipment);
+      weaponBox.hidden = false;
+      weaponBox.innerHTML = `<strong>${w.icon} ${w.name}</strong>（${equipment.objectName} · 親和 ${w.affinityEmoji}${w.affinityLabel}）<br><span>${w.styleName}：${w.triggerTag}</span>`;
+    } else {
+      weaponBox.hidden = true;
+    }
+  }
+
   const list = $('#manuscript-spells');
   list.replaceChildren();
   const visible = lesson ? [lesson.unlock] : unlockedSpells;
@@ -820,16 +908,19 @@ function openManuscript(lesson = null) {
     const item = document.createElement('li');
     const icon = document.createElement('img');
     icon.alt = '';
-    const { pose, label, use } = spellGestures[spell];
+    const { pose, emoji, use } = spellGestures[spell];
     showGesturePicture(icon, pose, '', 'left');
     const copy = document.createElement('p');
     const name = document.createElement('strong');
-    name.textContent = SPELLS[spell].name;
-    copy.append(name, `左手${label}。${use}`);
+    name.textContent = `左${emoji} ${SPELLS[spell].name}`;
+    copy.append(name, use);
     item.append(icon, copy);
     list.append(item);
   }
   setManuscriptView('main');
+  manuscriptFistHold = { since: 0, lastTickAt: 0 };
+  const fistBar = $('#manuscript-fist-bar');
+  if (fistBar) fistBar.style.setProperty('--hold-pct', '0%');
   holdInput = {};
   holdWalk = false;
   embraceStartedAt = undefined;
@@ -839,10 +930,11 @@ function openManuscript(lesson = null) {
   document.body.dataset.manuscriptOpen = 'true';
   audio.updateChargeHum(false);
   manuscript.showModal();
+  playGestureSfx('book-open');
   duckScore();
   if (tutorialPhase === 'manuscript-open') {
     tutorialPhase = 'manuscript-close';
-    $('#manuscript-close').textContent = '👌 + 👌 再比一次雙手 OK 收起手冊';
+    $('#manuscript-close').textContent = '👌👌 或 ✊ 1.2s 收起手冊';
     updateTutorialBanner();
   }
 }
@@ -858,6 +950,10 @@ function teachChapter() {
 function closeManuscript() {
   if (!manuscript.open || manuscript.dataset.closing === 'true') return;
   clearMenuGestureHold();
+  manuscriptFistHold = { since: 0, lastTickAt: 0 };
+  const fistBar = $('#manuscript-fist-bar');
+  if (fistBar) fistBar.style.setProperty('--hold-pct', '0%');
+  playGestureSfx('book-close');
   if (!manuscript.animate || reducedMotionQuery?.matches) {
     manuscript.close();
     return;
@@ -870,7 +966,7 @@ function closeManuscript() {
   const movement = manuscript.animate([
     { transform: 'none', opacity: 1 },
     { transform: `translate(${dx}px, ${dy}px) scale(.09)`, opacity: .2 },
-  ], { duration: 320, easing: 'cubic-bezier(.42,0,.7,.9)', fill: 'forwards' });
+  ], { duration: 300, easing: 'cubic-bezier(.42,0,.7,.9)', fill: 'forwards' });
   void movement.finished.then(() => {
     if (manuscript.open) manuscript.close();
     movement.cancel();
@@ -1348,7 +1444,11 @@ function screen(name, markup) {
   }
   storyScene.hidden = !['title', 'story', 'redemption', 'ending'].includes(name);
   if (titleCover) titleCover.hidden = name !== 'title';
-  if (vnStage) vnStage.hidden = name !== 'story';
+  if (analyzingVeil) analyzingVeil.hidden = name !== 'analyzing';
+  if (name === 'title' || name === 'analyzing' || name === 'fight' || name === 'showcase') {
+    closeVnSession(true);
+  }
+  if (vnStage) vnStage.hidden = name !== 'story' && !vnSession;
   if (itemShowcase) itemShowcase.hidden = name !== 'showcase';
   if (laptopPopup) {
     const line = prologue[storyIndex]?.lines?.[vnLineIndex];
@@ -1356,20 +1456,25 @@ function screen(name, markup) {
   }
   $('#story-caption').hidden = name !== 'redemption';
   $('#guide-open').hidden = !canTalkToGuide();
-  setManuscriptTabVisible(name !== 'title' && name !== 'ending');
+  setManuscriptTabVisible(name !== 'title' && name !== 'ending' && name !== 'analyzing');
   if (['title', 'story', 'redemption', 'ending', 'scan', 'analyzing', 'showcase', 'chapter-clear'].includes(name)) {
     hideMonsterSpeech();
     hideInnerThought();
   }
   if (name !== 'fight') {
     $('#aim-reticle').hidden = true;
+    if (lightningLanes) lightningLanes.hidden = true;
+    if (phase2Banner) phase2Banner.hidden = true;
     delete document.body.dataset.guard;
     delete document.body.dataset.fx;
     delete document.body.dataset.arenaReady;
+    delete arena.dataset.bossLane;
+    delete arena.dataset.attackKind;
   }
   ledger.hidden = name !== 'ending';
-  $('.combat-controls').hidden = name === 'fight' ? false : true;
-  panel.hidden = ['fight', 'title', 'story', 'showcase'].includes(name);
+  if (battleVitalsDock) battleVitalsDock.hidden = name !== 'fight';
+  if (skillStrip) skillStrip.hidden = name !== 'fight';
+  panel.hidden = ['fight', 'title', 'story', 'showcase', 'analyzing'].includes(name) || Boolean(vnSession);
   panel.innerHTML = markup;
   vitalsDirty = true;
   refreshCachedHandPositions();
@@ -1387,24 +1492,24 @@ function setTracking(label) {
 
 function revealTip(title, text, detail = '', persistent = false, centered = false, mood = 'calm') {
   if (!canTalkToGuide()) return;
-  const tip = $('#guide-tip');
-  tip.dataset.center = centered ? 'true' : 'false';
-  tip.dataset.mood = mood;
-  $('.guide-portrait').src = `/assets/kyubey-${guidePortraits.includes(mood) ? mood : 'calm'}.webp`;
-  tip.hidden = false;
-  $('#tip-heading').textContent = title;
-  $('#tip-text').textContent = text;
-  const followup = $('#tip-detail');
-  followup.hidden = !detail;
-  followup.textContent = detail;
-  focusSpeaker('guide', title.length + text.length + detail.length + (persistent ? 12 : 0));
+  if (document.body.dataset.screen === 'analyzing' || document.body.dataset.screen === 'fight') return;
+  // Unify all in-game Kyubey dialogue into the same bottom VN dialog stage!
+  const lines = [{ kind: 'kyubey', mood, text: [text, detail].filter(Boolean).join(' ') }];
+  startVnSession({
+    title: title || 'Q 比',
+    lines,
+    allowSkip: false,
+    finalLabel: '👌 繼續',
+  });
 }
 
 function hideTip() {
   const tip = $('#guide-tip');
-  tip.hidden = true;
-  tip.dataset.center = 'false';
-  delete tip.dataset.reflection;
+  if (tip) {
+    tip.hidden = true;
+    tip.dataset.center = 'false';
+    delete tip.dataset.reflection;
+  }
   clearSpeaker('guide');
 }
 
@@ -1557,13 +1662,74 @@ function applyHandVisuals() {
   }
 }
 
+function renderSkillStrip() {
+  if (!skillStrip || document.body.dataset.screen !== 'fight' || !battle) return;
+  const weaponEl = $('#skill-strip-weapon');
+  const listEl = $('#skill-strip-list');
+  const itemEl = $('#skill-strip-item');
+  const w = battle.weapon;
+  if (weaponEl) {
+    if (w) {
+      weaponEl.hidden = false;
+      weaponEl.textContent = `${w.icon} ${w.name} · ${w.styleName}`;
+    } else {
+      weaponEl.hidden = true;
+    }
+  }
+  const key = `${unlockedSpells.join(',')}|${battle.chargeElement}|${battle.immunity || ''}|${battle.weakness || ''}|${w?.affinity || ''}`;
+  if (listEl && listEl.dataset.key !== key) {
+    listEl.dataset.key = key;
+    listEl.replaceChildren();
+    for (const spellId of unlockedSpells) {
+      const spec = SPELLS[spellId];
+      if (!spec) continue;
+      const chip = document.createElement('span');
+      chip.className = 'skill-chip';
+      chip.dataset.spell = spellId;
+      chip.dataset.active = String(battle.chargeElement === spellId && !battle.guarding);
+      chip.dataset.immune = String(battle.immunity === spellId);
+      chip.dataset.weakness = String(battle.weakness === spellId && battle.immunity !== spellId);
+      chip.dataset.affinity = String(w?.affinity === spellId);
+      chip.innerHTML = `${spec.emoji} ${spec.name.slice(0, 2)}<small>${spec.shortTag}</small>`;
+      listEl.append(chip);
+    }
+  }
+  const guardCore = skillStrip.querySelector('[data-core="guard"]');
+  if (guardCore) guardCore.dataset.active = String(Boolean(battle.guarding || battle.shieldMs > 0));
+  const castCore = skillStrip.querySelector('[data-core="cast"]');
+  if (castCore) castCore.dataset.active = String(Boolean(battle.interruptReady || battle.aimingLightning));
+  if (itemEl) {
+    const uses = battle.itemUses ?? 0;
+    itemEl.textContent = battle.tactic?.original ? '右👌 原件' : `右👌 實物×${uses}`;
+    itemEl.dataset.active = String(Boolean(battle.canUseItem && battle.tactic));
+  }
+}
+
+function triggerPhase2Banner(text) {
+  if (!phase2Banner) return;
+  const label = $('#phase2-banner-text');
+  if (label) label.textContent = text || '敵方攻勢全面升級！';
+  phase2Banner.hidden = false;
+  phase2Banner.style.animation = 'none';
+  void phase2Banner.offsetWidth;
+  phase2Banner.style.animation = '';
+  playGestureSfx('phase2');
+  setTimeout(() => {
+    if (phase2Banner) phase2Banner.hidden = true;
+  }, 2200);
+}
+
 function syncCombatHud() {
   const chargeHud = $('#charge-hud');
   const chargeLabel = $('#charge-label');
   const chargeBar = $('#charge-bar');
+  const thresholdMark = $('#charge-threshold-mark');
+  const itemPill = $('#charge-item-pill');
   const windupBar = $('#boss-windup-bar');
   const windupLabel = $('#boss-windup-label');
-  const consumableBtn = $('#use-consumable');
+  const phaseBadge = $('#boss-phase-badge');
+  const playerBuffs = $('#player-buffs');
+  const enemyDebuffs = $('#enemy-debuffs');
   const leftHand = $('.hand-left');
   const scene = document.body.dataset.screen;
   const active = Boolean(battle && scene === 'fight');
@@ -1591,20 +1757,40 @@ function syncCombatHud() {
       chargeHud.dataset.ready = 'false';
     }
     if (chargeBar) chargeBar.style.width = '0%';
-    if (chargeLabel) chargeLabel.textContent = scene === 'corridor' ? '揮手穿越長廊' : '依變身手冊的手勢蓄力';
+    if (chargeLabel) chargeLabel.textContent = scene === 'corridor' ? '🖐️ 左右揮掌前進' : '左✊ 防禦';
+    if (phaseBadge) phaseBadge.hidden = true;
     if (scene !== 'corridor') {
       if (windupLabel) windupLabel.textContent = '敵方觀察中';
       if (windupBar) windupBar.style.width = '0%';
     }
-    if (consumableBtn) {
-      consumableBtn.disabled = true;
-      consumableBtn.textContent = '使用實物 (0) [F]';
-    }
+    prevChargeElement = 'none';
+    prevInterruptReady = false;
+    prevGuarding = true;
     return;
   }
 
-  const { chargeElement, charge, interruptReady, guarding, shieldMs, bossChargeProgress, consumable, itemUses, phase, playerHp, bossHp } = battle;
-  audio.updateChargeHum(charge > 0.03 && !guarding && !game.dataset.speaker && !arenaIntroLock && transformSplash?.hidden !== false, chargeElement, charge, interruptReady);
+  const { chargeElement, charge, interruptReady, guarding, shieldMs, bossChargeProgress, itemUses, phase, playerHp, bossHp } = battle;
+  audio.updateChargeHum(charge > 0.03 && !guarding && !game.dataset.speaker && !vnSession && !arenaIntroLock && transformSplash?.hidden !== false, chargeElement, charge, interruptReady);
+
+  // Combat gesture audio feedback on clean transitions
+  if (chargeElement !== prevChargeElement && SPELLS[chargeElement]) {
+    playGestureSfx(`charge-${chargeElement}`);
+  }
+  if (interruptReady && !prevInterruptReady) {
+    playGestureSfx('charge-ready');
+  }
+  if (guarding && !prevGuarding) {
+    playGestureSfx('guard-raise');
+  }
+  prevChargeElement = chargeElement;
+  prevInterruptReady = interruptReady;
+  prevGuarding = guarding;
+
+  if (battle.phase2JustTriggered) {
+    battle.phase2JustTriggered = false;
+    triggerPhase2Banner(currentChapter().phase2Banner || '敵方進入二階段！');
+  }
+
   battleEffects.setChargeState({
     element: chargeElement,
     charge,
@@ -1619,6 +1805,28 @@ function syncCombatHud() {
   if (leftHand) leftHand.dataset.charging = charge > 0.02 ? chargeElement : 'none';
   setHealth(playerHp, bossHp);
   syncGuard();
+  renderSkillStrip();
+
+  // Boss lane & Phase 2 indicator
+  arena.dataset.bossLane = battle.bossLane || 'center';
+  arena.dataset.attackKind = battle.attackKind || 'normal';
+  if (phaseBadge) phaseBadge.hidden = !battle.phase2;
+
+  // Lightning aiming overlay
+  if (lightningLanes) {
+    const showLanes = Boolean(battle.aimingLightning);
+    lightningLanes.hidden = !showLanes;
+    if (showLanes) {
+      for (const btn of lightningLanes.querySelectorAll('.lane-beacon')) {
+        const lane = btn.dataset.lane;
+        const isWeak = lane === battle.bossLane;
+        btn.dataset.weak = String(isWeak);
+        btn.dataset.hovered = String(lane === lightningAimHover.lane);
+        const tag = btn.querySelector('.lane-weak-tag');
+        if (tag) tag.hidden = !isWeak;
+      }
+    }
+  }
 
   const pct = Math.round(charge * 100);
   if (chargeHud) {
@@ -1626,43 +1834,68 @@ function syncCombatHud() {
     chargeHud.dataset.ready = String(interruptReady);
   }
   if (chargeBar) chargeBar.style.width = `${pct}%`;
+  if (thresholdMark) {
+    const th = SPELLS[chargeElement] ? Math.round(battle.interruptThresholdFor(chargeElement) * 100) : 68;
+    thresholdMark.style.setProperty('--threshold', `${th}%`);
+  }
   if (chargeLabel) {
-    if (guarding) chargeLabel.textContent = dodgePhases.includes(phase) ? '抓擊無法防禦，右手食指往安全側閃' : '🛡️ 左手握拳防禦中（護盾減傷）';
-    else if (shieldMs > 0 && chargeElement === 'none') chargeLabel.textContent = '實物護幕展開中';
-    else if (SPELLS[chargeElement]) {
+    if (battle.aimingLightning) {
+      chargeLabel.textContent = '⚡ 瞬雷鎖定！右 👉／👈／☝️ 選擇落雷方位';
+    } else if (guarding) {
+      chargeLabel.textContent = dodgePhases.includes(phase) ? '⚠️ 抓擊穿透護盾！右 👉／👈 閃避' : '🛡️ 左✊ 防禦（抓準時機完美格擋）';
+    } else if (SPELLS[chargeElement]) {
       const spec = SPELLS[chargeElement];
-      chargeLabel.textContent = interruptReady ? `${spec.name} ${pct}% · 右手張掌施放` : `${spec.name} ${pct}%（${Math.round(spec.interruptThreshold * 100)}% 可破招）`;
+      const thPct = Math.round(battle.interruptThresholdFor(chargeElement) * 100);
+      chargeLabel.textContent = interruptReady
+        ? `${spec.emoji} ${spec.name} ${pct}% · ${spec.requiresAim ? '右🖐️ 鎖定方位！' : '右🖐️ 破招！'}`
+        : `${spec.emoji} ${spec.name} ${pct}%（${thPct}% 破招）`;
     } else {
-      chargeLabel.textContent = unlockedSpells.length < 2 ? '左手張掌蓄星火 · 握拳防禦' : '左手選法術蓄力 · 握拳防禦';
+      chargeLabel.textContent = '左選法術蓄力 ｜ 左✊ 防禦';
     }
+  }
+
+  if (itemPill) {
+    const uses = itemUses ?? 0;
+    const tactic = battle.tactic;
+    itemPill.textContent = tactic?.original ? '右👌 原件' : `右👌 ×${uses}`;
+    itemPill.dataset.ready = String(Boolean(battle.canUseItem && tactic));
+  }
+
+  if (playerBuffs) {
+    const tags = [
+      battle.shieldMs > 0 && '🛡️護盾',
+      battle.chargeElement === 'stone' && battle.charge >= 0.12 && '🗿霸體',
+      battle.stoneCounterReady && '💥石反震',
+      battle.counterBoostMs > 0 && '✨反擊增傷',
+      battle.comboCount >= 2 && `🌪️${battle.comboCount}連段`,
+    ].filter(Boolean);
+    playerBuffs.textContent = tags.join(' ');
+  }
+  if (enemyDebuffs) {
+    const tags = [
+      battle.burnRemainingMs > 0 && '🔥灼燒',
+      battle.soakMs > 0 && '💧浸濕',
+      battle.slowMs > 0 && '❄️緩速',
+    ].filter(Boolean);
+    enemyDebuffs.textContent = tags.join(' ');
   }
 
   if (windupBar) windupBar.style.width = `${Math.round((bossChargeProgress || 0) * 100)}%`;
   if (windupLabel) {
-    if (phase === 'staggered') windupLabel.textContent = '攻勢已被打斷——硬直追擊窗口！';
-    else if (phase === 'exposed') windupLabel.textContent = '破綻大開！趁現在補上高蓄力法術！';
-    else if (phase === 'windup' || phase === 'counter') windupLabel.textContent = '敵方正在聚氣——高蓄力法術可直接打斷！';
-    else if (phase === 'sidestep' || phase === 'sidestep-cue') windupLabel.textContent = '危險橫撲——立刻指向安全側閃避！';
+    if (battle.aimingLightning) windupLabel.textContent = '⚡ 雷電時間減緩——指向弱點方位落雷！';
+    else if (phase === 'staggered') windupLabel.textContent = '💥 破防硬直！趁現在蓄力爆發！';
+    else if (phase === 'exposed') windupLabel.textContent = '✨ 破綻大開！補上克制法術！';
+    else if (phase === 'sidestep' || phase === 'sidestep-cue') {
+      const safe = battle.aim === 'left' ? '👉 右側' : '👈 左側';
+      windupLabel.textContent = `⚠️ 抓擊穿透防禦！指向 ${safe} 閃避！`;
+    } else if (phase === 'windup' || phase === 'counter') {
+      windupLabel.textContent = battle.attackKind === 'heavy'
+        ? '🔥 敵方重擊聚氣！高蓄破招或左✊完美格擋！'
+        : '敵方聚氣中——高蓄力破招或左✊格擋';
+    } else if (phase === 'echo') windupLabel.textContent = '👻 代答殘影中——等本體現身再打！';
     else if (phase === 'recover') windupLabel.textContent = '敵方重整架勢中';
     else windupLabel.textContent = '敵方窺探中';
   }
-
-  if (consumableBtn) {
-    const uses = itemUses ?? 0;
-    const tactic = battle.tactic;
-    const itemName = (tactic?.original ? records[0]?.name : equipment?.objectName) || '實物';
-    const specLabel = tactic?.title || consumable?.badge || '使用實物';
-    consumableBtn.disabled = !battle.canUseItem;
-    consumableBtn.textContent = tactic?.original ? `${specLabel} [F]` : `${specLabel} (${uses}) [F]`;
-    consumableBtn.title = `${itemName} · ${tactic?.detail || consumable?.actionLabel || '臨時魔杖效果'}`;
-  }
-
-  for (const spell of unlockedSpells) {
-    const button = $(`#btn-charge-${spell}`);
-    if (button) button.dataset.active = String(holdInput[spell] || chargeElement === spell && !guarding);
-  }
-  const guardBtn = $('#btn-guard');
-  if (guardBtn) guardBtn.dataset.active = String(holdInput.guard || guarding);
 }
 
 function resetFight(preserveEffects = false) {
@@ -1858,6 +2091,140 @@ function finishVnTypewriter() {
   if (textEl) textEl.textContent = vnFullText;
 }
 
+function startVnTypewriter(text) {
+  clearTimeout(vnTypeTimer);
+  vnFullText = text || '';
+  const textEl = $('#vn-text');
+  if (reducedMotionQuery?.matches) {
+    vnTyping = false;
+    if (vnBox) vnBox.dataset.typing = 'false';
+    if (textEl) textEl.textContent = vnFullText;
+  } else {
+    vnTyping = true;
+    if (vnBox) vnBox.dataset.typing = 'true';
+    let pos = 0;
+    if (textEl) textEl.textContent = '';
+    const tick = () => {
+      pos += 2;
+      if (pos >= vnFullText.length) {
+        finishVnTypewriter();
+        return;
+      }
+      if (textEl) textEl.textContent = vnFullText.slice(0, pos);
+      vnTypeTimer = setTimeout(tick, 24);
+    };
+    vnTypeTimer = setTimeout(tick, 24);
+  }
+}
+
+function closeVnSession(silent = false) {
+  const prev = vnSession;
+  vnSession = null;
+  if (prev) stopVoice();
+  clearTimeout(vnTypeTimer);
+  vnTyping = false;
+  delete document.body.dataset.vnOverlay;
+  if (vnStage && document.body.dataset.screen !== 'story') vnStage.hidden = true;
+  if (vnPortrait && document.body.dataset.screen !== 'story') vnPortrait.hidden = true;
+  const sc = document.body.dataset.screen;
+  if (panel) panel.hidden = ['fight', 'title', 'story', 'showcase', 'analyzing'].includes(sc);
+  duckScore();
+  if (!silent && prev?.onComplete) prev.onComplete();
+}
+
+function renderVnSessionLine() {
+  if (!vnSession || !vnStage) return;
+  const line = vnSession.lines[vnSession.index];
+  if (!line) {
+    closeVnSession(false);
+    return;
+  }
+  vnStage.hidden = false;
+  document.body.dataset.vnOverlay = 'true';
+  stopVoice();
+  if (panel) panel.hidden = true;
+  if (vnBox) vnBox.dataset.kind = line.kind || 'narration';
+
+  $('#vn-chapter-title').textContent = vnSession.title || '';
+  $('#vn-progress').textContent = `${vnSession.index + 1} / ${vnSession.lines.length}`;
+
+  const prevBtn = $('#vn-prev');
+  const backCue = $('#vn-back-cue');
+  const canGoBack = vnSession.index > 0;
+  if (prevBtn) prevBtn.disabled = !canGoBack;
+  if (backCue) backCue.hidden = !canGoBack;
+
+  const skipBtn = $('#vn-skip');
+  if (skipBtn) skipBtn.hidden = !vnSession.allowSkip;
+
+  const speakerEl = $('#vn-speaker');
+  if (speakerEl) {
+    if (line.kind === 'self') {
+      speakerEl.hidden = false;
+      speakerEl.textContent = '我';
+    } else if (line.kind === 'kyubey') {
+      speakerEl.hidden = false;
+      speakerEl.textContent = 'Q 比';
+    } else if (line.kind === 'monster') {
+      speakerEl.hidden = false;
+      speakerEl.textContent = line.speaker || currentChapter().enemy;
+    } else {
+      speakerEl.hidden = true;
+      speakerEl.textContent = '';
+    }
+  }
+
+  if (vnPortrait) {
+    if (line.kind === 'kyubey') {
+      const mood = guidePortraits.includes(line.mood) ? line.mood : 'calm';
+      vnPortrait.src = `/assets/kyubey-${mood}.webp`;
+      vnPortrait.hidden = false;
+    } else if (line.kind === 'monster') {
+      const sp = line.sprite || currentChapter().sprite;
+      vnPortrait.src = `/assets/${sp}.webp`;
+      vnPortrait.hidden = false;
+    } else {
+      vnPortrait.hidden = true;
+    }
+  }
+
+  if (line.voice) playVoice(line.voice);
+
+  const isLast = vnSession.index === vnSession.lines.length - 1;
+  const cueEl = $('#vn-next-cue');
+  const cueLabel = $('#vn-next-label');
+  if (cueEl) cueEl.dataset.prominent = String(isLast && Boolean(vnSession.prominentFinal));
+  if (cueLabel) {
+    cueLabel.textContent = isLast ? (vnSession.finalLabel || '👌 繼續') : (vnSession.nextLabel || '👌 下一句 ▸');
+  }
+
+  startVnTypewriter(line.text || '');
+  readyAt = performance.now() + 360;
+  duckScore();
+  updateGestureHint();
+}
+
+function startVnSession({ title, lines, nextLabel = '👌 下一句 ▸', finalLabel = '👌 繼續', allowSkip = false, prominentFinal = false, onComplete = null }) {
+  if (!Array.isArray(lines) || !lines.length) {
+    onComplete?.();
+    return;
+  }
+  hideTip();
+  hideMonsterSpeech();
+  audio.updateChargeHum(false);
+  vnSession = {
+    title,
+    lines,
+    index: 0,
+    nextLabel,
+    finalLabel,
+    allowSkip,
+    prominentFinal,
+    onComplete,
+  };
+  renderVnSessionLine();
+}
+
 function showVnLine(sceneIdx, lineIdx = 0) {
   const prevScene = storyIndex;
   const fromNonStory = document.body.dataset.screen !== 'story';
@@ -1894,8 +2261,16 @@ function showVnLine(sceneIdx, lineIdx = 0) {
   }
   $('#vn-chapter-title').textContent = scene.title;
   $('#vn-progress').textContent = `${storyIndex + 1} / ${prologue.length}`;
+  const canGoBack = !(storyIndex === 0 && vnLineIndex === 0);
   const prevBtn = $('#vn-prev');
-  if (prevBtn) prevBtn.disabled = storyIndex === 0 && vnLineIndex === 0;
+  const backCue = $('#vn-back-cue');
+  if (prevBtn) prevBtn.disabled = !canGoBack;
+  if (backCue) backCue.hidden = !canGoBack;
+  const skipBtn = $('#vn-skip');
+  if (skipBtn) {
+    skipBtn.hidden = false;
+    skipBtn.textContent = '跳過序幕';
+  }
 
   const speakerEl = $('#vn-speaker');
   if (speakerEl) {
@@ -1928,37 +2303,15 @@ function showVnLine(sceneIdx, lineIdx = 0) {
   if (cueEl) cueEl.dataset.prominent = String(isFirstCue || Boolean(line.popup));
   if (cueLabel) {
     cueLabel.textContent = isFirstCue
-      ? '👌 比出單手 OK 進入下一句（首次提示 · 之後皆可用單手 OK 推進）'
+      ? '👌 下一句 ｜ ✊ 上一句'
       : line.popup
-        ? '點擊粉紅彈窗右上角 × 或比出單手 OK（👌）繼續'
+        ? '點右上角 × 或 👌 繼續'
         : isLastLine
-          ? '👌 比單手 OK 前往登記臨時魔杖'
-          : '👌 單手 OK / 點擊 ▸';
+          ? '👌 登記臨時魔杖'
+          : '👌 ▸';
   }
 
-  // Typewriter animation
-  clearTimeout(vnTypeTimer);
-  vnFullText = line.text || '';
-  const textEl = $('#vn-text');
-  if (reducedMotionQuery?.matches) {
-    vnTyping = false;
-    if (vnBox) vnBox.dataset.typing = 'false';
-    if (textEl) textEl.textContent = vnFullText;
-  } else {
-    vnTyping = true;
-    let pos = 0;
-    if (textEl) textEl.textContent = '';
-    const tick = () => {
-      pos += 2;
-      if (pos >= vnFullText.length) {
-        finishVnTypewriter();
-        return;
-      }
-      if (textEl) textEl.textContent = vnFullText.slice(0, pos);
-      vnTypeTimer = setTimeout(tick, 28);
-    };
-    vnTypeTimer = setTimeout(tick, 28);
-  }
+  startVnTypewriter(line.text || '');
   readyAt = performance.now() + 380;
 }
 
@@ -1971,20 +2324,46 @@ function queueStory() {
 }
 
 function prevPrologueLine() {
+  if (vnSession) {
+    if (vnSession.index > 0) {
+      vnSession.index--;
+      playGestureSfx('back');
+      renderVnSessionLine();
+    }
+    return;
+  }
   if (document.body.dataset.screen !== 'story') return;
-  if (vnLineIndex > 0) showVnLine(storyIndex, vnLineIndex - 1);
-  else if (storyIndex > 0) {
+  if (vnLineIndex > 0) {
+    playGestureSfx('back');
+    showVnLine(storyIndex, vnLineIndex - 1);
+  } else if (storyIndex > 0) {
+    playGestureSfx('back');
     const prevLines = prologue[storyIndex - 1].lines || [];
     showVnLine(storyIndex - 1, Math.max(0, prevLines.length - 1));
   }
 }
 
 function advancePrologue() {
+  if (vnSession) {
+    if (vnTyping) {
+      finishVnTypewriter();
+      return;
+    }
+    playGestureSfx('ok');
+    if (vnSession.index + 1 < vnSession.lines.length) {
+      vnSession.index++;
+      renderVnSessionLine();
+    } else {
+      closeVnSession(false);
+    }
+    return;
+  }
   if (document.body.dataset.screen !== 'story') return;
   if (vnTyping) {
     finishVnTypewriter();
     return;
   }
+  playGestureSfx('ok');
   vnShownFirstCue = true;
   const lines = prologue[storyIndex]?.lines || [];
   if (vnLineIndex + 1 < lines.length) {
@@ -2036,7 +2415,7 @@ function updateCorridorHud() {
   const windupLabel = $('#boss-windup-label');
   const seals = $('#boss-seals');
   if (windupBar) windupBar.style.width = `${pct}%`;
-  if (windupLabel) windupLabel.textContent = pct >= 100 ? '踏入深處' : '張掌左右揮動，每揮一次走一步';
+  if (windupLabel) windupLabel.textContent = pct >= 100 ? '踏入深處' : '🖐️ 左右揮掌前進';
   if (seals) seals.setAttribute('aria-label', `通道前進度 ${pct}%`);
 }
 
@@ -2062,13 +2441,9 @@ function startCorridor(clearedChapter) {
   $('#room-name').textContent = '幽暗通道';
   $('#room-destination').textContent = `通往${chapters[corridorTargetIndex]?.room || '下一層'}`;
   screen('corridor', `
-    <button class="action primary" data-action="walk-step">向前邁步 <kbd>W</kbd></button>`);
+    <button class="action primary" data-action="walk-step">🖐️ 向前邁步</button>`);
   updateCorridorHud();
-  const detail = clearedChapter.id === 'mirror' && mirrorConfession
-    ? '「她坐我的位子，連我借來沒還的筆都在用。她每天發『我今天會到』。我也一直想回去，可是門刷不開。」'
-    : clearedChapter.detail || '';
-  revealTip(clearedChapter.clueTitle, clearedChapter.clue, detail, true, false, clearedChapter.id === 'mirror' ? 'grief' : 'relief');
-  showInnerThought('背後浮現一條幽暗的長廊。舉起手掌，左右揮動就能邁步。', 5300);
+  showInnerThought('背後浮現一條幽暗的長廊。🖐️ 左右揮掌就能邁步。', 5300);
   corridorLoader ??= import('./corridor-3d.js')
     .then(({ createCorridor3D }) => createCorridor3D(corridorCanvas)).catch(() => null);
   void corridorLoader.then((renderer) => {
@@ -2097,7 +2472,6 @@ function finishCorridor() {
     return;
   }
   equip();
-  revealTip(currentChapter().room, currentChapter().arrival, '', true);
   showInnerThought(currentChapter().innerThought, 6500);
 }
 
@@ -2319,7 +2693,7 @@ async function openCamera(startScan = false) {
     await video.play();
     if (revision !== cameraRevision) return;
     $('#lens').setAttribute('aria-pressed', 'true');
-    $('#lens').textContent = '關鏡';
+    $('#lens').textContent = '📷 關鏡';
     const track = media.getVideoTracks()[0];
     track.addEventListener('ended', () => {
       if (stream === media) disableCamera('鏡頭已中斷。');
@@ -2367,7 +2741,7 @@ function disableCamera(message = '') {
   video.srcObject = null;
   mirror.hidden = true;
   $('#lens').setAttribute('aria-pressed', 'false');
-  $('#lens').textContent = '開鏡';
+  $('#lens').textContent = '📷 開鏡';
   lastVideoTime = -1;
   gestureReader.tracks.clear();
   moveVirtualHands([]);
@@ -2390,20 +2764,16 @@ function beginScan() {
   if (!reforge) resetFight();
   scan = { stableSince: 0, palm: null, frame: null };
   screen('scan', `
-    <button class="action primary" data-action="capture">立即掃描 <kbd>Space</kbd></button>
-    <button class="action" data-action="back">返回</button>`);
+    <button class="action primary" data-action="capture">👌 立即掃描</button>
+    <button class="action" data-action="back">✊ 返回</button>`);
   revealTip(
-    reforge ? '讓我看看它的另一面' : onboarding ? '魔杖目前缺貨 · 舉起你的雜物' : '把手和物品放進金框',
+    reforge ? '翻面再鑑定' : onboarding ? '舉起你的日常雜物' : '舉物入鏡',
     reforge
-      ? '翻個面，或露出剛才沒拍到的部位。停穩後，鏡子會再擷取一次。'
+      ? '翻個面露出剛才沒拍到的部位，停穩金框或比 👌 就會重新鑑定。'
       : onboarding
-        ? '正式魔杖還在路上！現在隨手拿起面前任一件物品跟手一起放進金框停穩，我來幫你登記成專屬臨時魔杖。'
-        : '把物品的一面朝向鏡頭。停穩後，金框會自動拍照。',
-    reforge
-      ? 'Gemini 會比較上一張照片和這次金框內拍到的畫面。'
-      : onboarding
-        ? '只有金框裡的一張照片會送往 Gemini；記得順口念出商品全名測試語音收音喔（手邊不方便也可用演練）。'
-        : '只有金框裡的一張照片會送往 Gemini。',
+        ? '正式魔杖缺貨中！拿起手邊任一件日常小物放進金框停穩（或比 👌），我會依外型特徵生成你的專屬武器喔。'
+        : '把物品放進金框停穩（或比 👌），就能完成掃描。',
+    '',
     onboarding,
   );
   reticle.style.setProperty('--scan', '0%');
@@ -2578,8 +2948,9 @@ async function analyze(image) {
   const reforge = battle?.phase === 'reforge';
   const previous = reforge ? equipment : null;
   const previousImage = reforge ? equipmentPhoto : undefined;
-  screen('analyzing', '<button class="action" data-action="back">取消鑑定</button>');
-  revealTip('我正在鑑定', `我得看看它的形狀和表面，才知道能怎麼對付${currentChapter().enemy}。`, '', true);
+  screen('analyzing', '');
+  closeVnSession(true);
+  hideTip();
   try {
     const response = await fetch('/api/analyze', {
       method: 'POST',
@@ -2641,6 +3012,7 @@ async function analyze(image) {
 function showItemShowcase(ctx = {}) {
   showcaseContext = ctx;
   const spec = consumableSpec(equipment, currentChapter());
+  const weapon = matchWeaponArchetype(equipment);
   const isFirstRegistration = !ctx.reforge && currentChapter().id === 'tutorial' && !hasTransformedOnce;
   screen('showcase', '');
   hideTip();
@@ -2658,13 +3030,37 @@ function showItemShowcase(ctx = {}) {
   if (badge) badge.hidden = !ctx.pendingCutout;
   $('#showcase-name').textContent = `辨識物品：${equipment.objectName}`;
   $('#showcase-title').textContent = equipment.title || `${equipment.objectName}・臨時魔杖`;
-  $('#showcase-effect').textContent = `實物招式：${spec.actionLabel}（${spec.maxUses} 次）`;
+
+  // Populate Exclusive Weapon Archetype card
+  const wIcon = $('#showcase-weapon-icon');
+  const wName = $('#showcase-weapon-name');
+  const wAffinity = $('#showcase-weapon-affinity');
+  const wMatch = $('#showcase-weapon-match');
+  const wStyle = $('#showcase-weapon-style');
+  const wStats = $('#showcase-weapon-stats');
+  const wReasons = $('#showcase-weapon-reasons');
+  if (wIcon) wIcon.textContent = weapon.icon;
+  if (wName) wName.textContent = weapon.name;
+  if (wAffinity) wAffinity.textContent = `親和 ${weapon.affinityEmoji} ${weapon.affinityLabel}`;
+  if (wMatch) wMatch.textContent = `契合度 ${weapon.matchScore}%`;
+  if (wStyle) wStyle.textContent = `【${weapon.styleName}】${weapon.styleDesc}`;
+  if (wStats) {
+    wStats.innerHTML = [
+      ['威力', weapon.stats.power],
+      ['蓄速', weapon.stats.speed],
+      ['破招', weapon.stats.breakPower],
+      ['防禦', weapon.stats.guard],
+    ].map(([label, val]) => `<div class="weapon-stat"><span>${label} ${val}</span><div class="weapon-stat-bar"><i style="width:${val}%"></i></div></div>`).join('');
+  }
+  if (wReasons) wReasons.textContent = `圖片特徵匹配：${weapon.matchReasons.join(' · ')}`;
+
+  $('#showcase-effect').textContent = `右👌 共鳴：${spec.actionLabel}（×${spec.maxUses}）`;
   $('#showcase-desc').textContent = [equipment.observation, equipment.application].filter(Boolean).join(' ');
   $('#showcase-comment').textContent = isFirstRegistration
-    ? 'Q 比：「臨時魔杖登記完成！對了，剛才感應期間的收音非常清楚，口頭同意聲明已經順便存檔囉。」'
+    ? 'Q 比：「專屬武器生成完畢！剛才感應期間收音很清楚，口頭同意聲明也順便存檔囉。」'
     : ctx.reforge
-      ? 'Q 比：「附件角度已更新。確認沒問題就比單手 OK 繼續應戰吧。」'
-      : 'Q 比：「這件實物已經綁定完成。確認長相沒問題就比單手 OK 繼續吧！」';
+      ? 'Q 比：「附件角度與武器配置已更新！👌 繼續應戰，✊ 重拍。」'
+      : 'Q 比：「專屬武器綁定完成！👌 確認繼續，✊ 重拍一件。」';
   playSound('forge', .7);
   if (isFirstRegistration) playVoice('kyubey-registered');
   readyAt = performance.now() + 650;
@@ -2724,14 +3120,14 @@ function updateTutorialBanner() {
     tutorialBanner.hidden = false;
     delete tutorialBanner.dataset.complete;
     badge.textContent = '新法術解鎖';
-    title.textContent = `${spec.name}（左手${g.label}）`;
+    title.textContent = `${spec.name}（左 ${g.emoji}）`;
     skip.hidden = false;
     desc.textContent = readyCast
-      ? `蓄力達標！現在用「右手張掌（🖐️）」向前施放一次 ${spec.name} 即可開戰。`
-      : `請先用「左手${g.label}」維持蓄力達標，再用右手張掌施放一次確認學會！`;
+      ? `蓄力達標！右 🖐️ 施放一次 ${spec.name} 即可開戰。`
+      : `左 ${g.emoji} 蓄力達標後，右 🖐️ 施放確認！`;
     const pct = Math.min(100, Math.round((charge / 0.65) * 100));
     fill.style.width = `${pct}%`;
-    label.textContent = readyCast ? '右手張掌施放！' : `蓄力進度 ${pct}%`;
+    label.textContent = readyCast ? '右 🖐️ 施放！' : `蓄力 ${pct}%`;
     return;
   }
 
@@ -2745,36 +3141,36 @@ function updateTutorialBanner() {
   delete tutorialBanner.dataset.complete;
   if (tutorialPhase === 'manuscript-open') {
     badge.textContent = '步驟 1 / 4';
-    title.textContent = '認識「變身手冊」';
-    desc.textContent = '變身手冊能隨時查閱法術手勢、戰鬥規則與存取進度。請「雙手同時比 OK（👌 + 👌）」打開手冊！';
+    title.textContent = '開啟「變身手冊」';
+    desc.textContent = '手冊收錄專屬武器、法術手勢與存讀檔。比 👌👌 打開手冊！';
     fill.style.width = '25%';
-    label.textContent = '等待雙手 OK 開啟手冊';
+    label.textContent = '👌👌 開啟手冊';
   } else if (tutorialPhase === 'manuscript-close') {
     badge.textContent = '步驟 1 / 4';
     title.textContent = '收起「變身手冊」';
-    desc.textContent = '已成功開啟手冊！記住裡面的「選項」可隨時存讀檔。現在再比一次「雙手 OK（👌 + 👌）」收起手冊。';
+    desc.textContent = '已打開手冊！比 👌👌 或 ✊ 1.2s 返回畫面。';
     fill.style.width = '65%';
-    label.textContent = '再比一次雙手 OK 收起';
+    label.textContent = '👌👌 或 ✊ 返回';
   } else if (tutorialPhase === 'dual-logic') {
     badge.textContent = '步驟 2 / 4';
-    title.textContent = '雙手分工基本邏輯';
-    desc.textContent = '記住核心規則：「左手」負責選技能蓄力與握拳防禦，「右手」平時握拳待機、張掌施放法術（比 OK 使用實物）。準備好後比「單手 OK（👌）」進入防禦練習！';
+    title.textContent = '雙手分工';
+    desc.textContent = '左手：選法術蓄力 ／ ✊ 防禦。右手：🖐️ 施放 ／ 👌 實物共鳴。準備好比 👌 練習防禦！';
     fill.style.width = '50%';
-    label.textContent = '👌 單手 OK 繼續';
+    label.textContent = '👌 繼續';
   } else if (tutorialPhase === 'guard-drill') {
     badge.textContent = '步驟 3 / 4';
-    title.textContent = '左手握拳防禦';
-    desc.textContent = '當敵方聚氣攻擊時，用「左手握拳（✊）」展開護盾大幅減傷（右手握拳待機）。請實際用左手握拳擋下稻草偶的一次攻擊！';
+    title.textContent = '左 ✊ 防禦';
+    desc.textContent = '敵方聚氣時左 ✊ 展開護盾（抓準時機可完美格擋！）。擋下一次揮擊吧！';
     const guarding = Boolean(battle?.guarding);
     fill.style.width = guarding ? '80%' : '20%';
-    label.textContent = guarding ? '🛡️ 防禦護盾展開中！保持擋下攻擊' : '請舉起左手握拳（✊）';
+    label.textContent = guarding ? '🛡️ 護盾展開中！' : '左 ✊ 防禦';
   } else if (tutorialPhase === 'cast-drill') {
     badge.textContent = '步驟 4 / 4';
-    title.textContent = '第一個技能：星火印';
-    desc.textContent = '用「左手張開五指（🖐️）」蓄力星火印，充能後「右手張開五指（🖐️）」向前施放，實際打中一次稻草偶！';
+    title.textContent = '左 🖐️ 星火印';
+    desc.textContent = '左 🖐️ 長蓄星火印，右 🖐️ 轟出擊中一次稻草偶！';
     const pct = Math.min(100, Math.round((battle?.charge || 0) * 100));
     fill.style.width = `${pct}%`;
-    label.textContent = pct >= 25 ? `蓄力 ${pct}% · 右手張掌施放！` : `左手張掌蓄力 ${pct}%`;
+    label.textContent = pct >= 25 ? `蓄力 ${pct}% · 右 🖐️ 施放！` : `左 🖐️ 蓄力 ${pct}%`;
   }
 }
 
@@ -2783,13 +3179,27 @@ function startOnboardingStep1() {
   setManuscriptTabVisible(true);
   resetFight();
   showArtifact();
-  screen('equipped', '<button class="action primary" data-action="open-manuscript">打開變身手冊（雙手 OK）</button>');
+  screen('equipped', '<button class="action primary" data-action="open-manuscript">📖 開啟變身手冊 👌👌</button>');
   tutorialPhase = 'manuscript-open';
   updateTutorialBanner();
   updateGestureHint();
 }
 
 function startOnboardingCombatSteps() {
+  const chapter = currentChapter();
+  if (chapter.preBattleLines?.length) {
+    startVnSession({
+      title: `${chapter.room} · 戰前序話`,
+      lines: chapter.preBattleLines,
+      finalLabel: '👌 進入試煉',
+      prominentFinal: true,
+      onComplete: () => {
+        tutorialPhase = 'dual-logic';
+        startFight({ tutorialStart: true });
+      },
+    });
+    return;
+  }
   tutorialPhase = 'dual-logic';
   startFight({ tutorialStart: true });
 }
@@ -2853,39 +3263,59 @@ function startDemo() {
 function equip(lost = false, silent = false) {
   resetFight();
   readyAt = performance.now() + 900;
+  const chapter = currentChapter();
   if (finalActive) {
     if (lost) loadChapter();
     hideMonsterSpeech();
     arena.dataset.state = lost ? 'lost' : 'idle';
-    screen(lost ? 'result' : 'equipped', `<button class="action primary" data-action="start">${lost ? '重試契約結算' : '挑戰 Q 比（👌 單手 OK）'}</button>`);
+    screen(lost ? 'result' : 'equipped', `<button class="action primary" data-action="start">${lost ? '👌 重新迎戰' : '👌 開始終戰'}</button>`);
     showArtifact();
-    if (!silent) {
-      revealTip(finalChapter.room, finalChapter.arrival, '', false, false, 'alert');
+    if (lost && !silent) {
+      startVnSession({
+        title: `${finalChapter.room} · 再戰提示`,
+        lines: [{ kind: 'kyubey', mood: 'alert', text: finalChapter.defeatHint || finalChapter.arrival }],
+        finalLabel: '👌 重新迎戰',
+        prominentFinal: true,
+        onComplete: () => startFight(),
+      });
     }
     return;
   }
+
   if (lost) arena.dataset.state = 'lost';
   screen(lost ? 'result' : 'equipped', `
-    <button class="action primary" data-action="start">${lost ? '重試本關' : '迎戰'} <kbd>👌 OK</kbd></button>
+    <button class="action primary" data-action="start">${lost ? '👌 重試本關' : '👌 開始迎戰'}</button>
     <button class="action" data-action="back">更換實物</button>
     ${demo ? '<button class="action" data-action="demo">下一件示範物品</button>' : ''}`);
   showArtifact();
-  if (!lost && currentChapter().unlock) {
-    if (!unlockedSpells.includes(currentChapter().unlock)) unlockedSpells.push(currentChapter().unlock);
+  if (!lost && chapter.unlock) {
+    if (!unlockedSpells.includes(chapter.unlock)) unlockedSpells.push(chapter.unlock);
     setManuscriptTabVisible(true);
   }
   if (silent) return;
+
   if (lost) {
-    revealTip('再觀察一次破綻', currentChapter().arrival, currentChapter().rule, false, false, 'alert');
+    startVnSession({
+      title: `${chapter.room} · 戰敗重整`,
+      lines: [{ kind: 'kyubey', mood: 'alert', text: chapter.defeatHint || chapter.rule || chapter.arrival }],
+      finalLabel: '👌 重新迎戰',
+      prominentFinal: true,
+      onComplete: () => startFight(),
+    });
   } else {
     playSound('forge');
-    const chapter = currentChapter();
-    const spec = consumableSpec(equipment, chapter);
     const bonus = battleBonuses(chapter, equipment.effect, equipment, familiarArchive);
-    const preBattleLine = chapter.openingLine ? `${chapter.enemy}：${chapter.openingLine}` : '';
-    const ruleSummary = [chapter.rule || chapter.arrival, `實物「${equipment.objectName}」：${spec.actionLabel}（${spec.maxUses} 次）`, bonus.hint].filter(Boolean).join(' ');
-    revealTip(`${chapter.room} · 戰前準備`, preBattleLine || ruleSummary, preBattleLine ? ruleSummary : '', false, false, 'calm');
-    if (VOICE_MAP[`${chapter.id}-open`]) playVoice(`${chapter.id}-open`);
+    const lines = [...(chapter.preBattleLines || [{ kind: 'monster', text: chapter.openingLine }])];
+    if (bonus.hint) {
+      lines.push({ kind: 'kyubey', mood: 'relief', text: `「順帶一提，你手上的『${equipment.objectName}』似乎特別合拍——${bonus.hint}」` });
+    }
+    startVnSession({
+      title: `${chapter.room} · 戰前序話`,
+      lines,
+      finalLabel: '👌 開始迎戰',
+      prominentFinal: true,
+      onComplete: () => startFight(),
+    });
   }
 }
 
@@ -3047,140 +3477,148 @@ function showGesturePicture(image, pose, direction = '', hand = 'right') {
   image.hidden = false;
 }
 
-function updateGestureHint() {
+function updateGestureHint(force = false) {
   const scene = document.body.dataset.screen;
   const handActive = Boolean(stream);
   let prompt;
-  if (['title', 'story', 'showcase', 'analyzing'].includes(scene)) {
+  let priority = 1; // 3 = urgent (dodge / aim / tutorial), 2 = ready / item, 1 = normal
+
+  if (['title', 'story', 'showcase', 'analyzing'].includes(scene) || vnSession) {
     prompt = null;
   } else if (tutorialPhase === 'manuscript-open' || tutorialPhase === 'manuscript-close') {
+    priority = 3;
     prompt = {
       pose: 'pinch', second: 'pinch', hand: 'left',
-      handLabel: '雙手 OK', badge: '步驟 1 / 4', tone: 'ready',
-      primaryTag: '左手 OK', secondaryTag: '右手 OK', joiner: '+',
-      title: tutorialPhase === 'manuscript-open' ? '雙手 OK · 開啟手冊' : '雙手 OK · 收起手冊',
-      label: '兩手同時比出 OK（👌 + 👌）',
+      handLabel: '👌👌', badge: '步驟 1 / 4', tone: 'ready',
+      primaryTag: '左 👌', secondaryTag: '右 👌', joiner: '+',
+      title: tutorialPhase === 'manuscript-open' ? '👌👌 開啟手冊' : '👌👌 或 ✊ 收起手冊',
+      label: '手冊內可查武器、法術與存檔',
     };
   } else if (tutorialPhase === 'dual-logic') {
+    priority = 3;
     prompt = {
       pose: 'pinch', hand: 'right',
-      handLabel: '單手 OK', badge: '步驟 2 / 4', tone: 'nav',
-      title: '比單手 OK 開始防禦練習',
-      label: '左手選技防禦 · 右手張掌施放',
+      handLabel: '👌', badge: '步驟 2 / 4', tone: 'nav',
+      title: '👌 開始防禦練習',
+      label: '左選法術/✊防禦 · 右🖐️施放',
     };
   } else if (tutorialPhase === 'guard-drill') {
+    priority = 3;
     prompt = {
       pose: 'fist', hand: 'left',
-      handLabel: '左手握拳', badge: '步驟 3 / 4', tone: 'guard',
-      title: '左手握拳展開護盾！',
-      label: '保持握拳擋下稻草偶的一次攻擊',
+      handLabel: '左 ✊', badge: '步驟 3 / 4', tone: 'guard',
+      title: '左 ✊ 展開護盾！',
+      label: '擋下稻草偶的一次揮擊',
     };
   } else if (tutorialPhase === 'cast-drill') {
+    priority = 3;
     const readyToCast = (battle?.charge || 0) >= 0.25;
     prompt = readyToCast
       ? {
         pose: 'open', hand: 'right',
-        handLabel: '右手施放', badge: '步驟 4 / 4', tone: 'ready',
-        title: '右手張掌 · 轟出星火印！',
-        label: '打中一次稻草偶即可完成教學',
+        handLabel: '右 🖐️', badge: '步驟 4 / 4', tone: 'ready',
+        title: '右 🖐️ 轟出星火印！',
+        label: '命中一次即可完成教學',
       }
       : {
         pose: 'open', hand: 'left',
-        handLabel: '左手蓄力', badge: '步驟 4 / 4', tone: 'fire',
-        title: '左手張掌 · 蓄力星火印',
-        label: '充能後右手張掌施放（右手平時握拳待機）',
+        handLabel: '左 🖐️', badge: '步驟 4 / 4', tone: 'fire',
+        title: '左 🖐️ 蓄力星火印',
+        label: '蓄力後右 🖐️ 施放',
       };
   } else if (newSpellDrill) {
+    priority = 3;
     const { spell, charge } = newSpellDrill;
     const g = spellGestures[spell];
     prompt = charge >= 0.65
       ? {
         pose: 'open', hand: 'right',
-        handLabel: '右手施放', badge: '新法術確認', tone: 'ready',
-        title: `右手張掌 · 施放${SPELLS[spell].name}`,
-        label: '或比單手 OK 跳過確認',
+        handLabel: '右 🖐️', badge: '新法術確認', tone: 'ready',
+        title: `右 🖐️ 施放${SPELLS[spell].name}`,
+        label: '👌 可直接跳過',
       }
       : {
         pose: g.pose, hand: 'left',
-        handLabel: '左手蓄力', badge: '新法術解鎖', tone: spell,
-        title: `左手${g.label} · ${SPELLS[spell].name}`,
-        label: '蓄力達標後右手張掌施放（單手 OK 可跳過）',
+        handLabel: `左 ${g.emoji}`, badge: '新法術解鎖', tone: spell,
+        title: `左 ${g.emoji} ${SPELLS[spell].name}`,
+        label: '蓄滿後右 🖐️ 施放（👌 跳過）',
       };
   } else if (scene === 'redemption' && redemptionBeat === 'signature' && handActive) {
     prompt = {
       pose: 'pinch', hand: 'right',
-      handLabel: '單手 OK', badge: '終幕推進', tone: 'nav',
-      title: '比單手 OK · 走向櫃檯',
-      label: '前往契約上的撤回欄',
+      handLabel: '👌', badge: '終幕', tone: 'nav',
+      title: '👌 走向櫃檯',
+      label: '前往撤回欄',
     };
   } else if (scene === 'redemption' && redemptionBeat === 'return' && handActive) {
     prompt = {
       pose: 'pinch', direction: 'down', hand: 'right',
-      handLabel: '右手 OK', badge: '驗證原件', tone: 'item',
-      title: '比 OK 向下放下原件',
-      label: '保持 OK 往下移動後鬆手',
+      handLabel: '右 👌', badge: '驗證原件', tone: 'item',
+      title: '👌 向下放下原件',
+      label: '保持 👌 往下移動後鬆手',
     };
   } else if (scene === 'entry' && handActive) {
     prompt = {
-      pose: 'pinch',
-      hand: 'right',
-      handLabel: '單手 OK', badge: '選擇物品', tone: 'nav',
-      title: vision ? '比單手 OK 開始掃描實物' : '比單手 OK 進入演練',
-      label: '將日常雜物舉入鏡頭登記成臨時魔杖',
+      pose: 'pinch', hand: 'right',
+      handLabel: '👌', badge: '魔杖登記', tone: 'nav',
+      title: vision ? '👌 掃描實物' : '👌 進入演練',
+      label: '舉日常小物入鏡生成專屬武器',
     };
   } else if (scene === 'scan' && handActive) {
     prompt = {
       pose: 'pinch', hand: 'right',
-      handLabel: '舉物入鏡', badge: '鑑定中', tone: 'item',
-      title: '穩住物品自動掃描',
-      label: '也可比單手 OK 立即拍照',
+      handLabel: '📷', badge: '舉物入鏡', tone: 'item',
+      title: '穩住自動拍 ／ 👌 立即拍',
+      label: '✌️ 改用示範物品',
     };
   } else if (scene === 'equipped' || scene === 'result') {
     prompt = {
       pose: 'pinch', hand: 'right',
-      handLabel: '單手 OK', badge: scene === 'result' ? '再次挑戰' : '準備迎戰', tone: 'nav',
-      title: scene === 'result' ? '比單手 OK · 重試本關' : '比單手 OK · 開始迎戰',
-      label: '雙手 OK 可開啟變身手冊與存檔',
+      handLabel: '👌', badge: scene === 'result' ? '再戰' : '迎戰', tone: 'nav',
+      title: scene === 'result' ? '👌 重試本關' : '👌 開始迎戰',
+      label: '👌👌 開啟變身手冊',
     };
   } else if (scene === 'reforge') {
     prompt = vision
       ? {
         pose: 'pinch', second: 'open', secondDirection: 'left', hand: 'both',
-        handLabel: '操作選擇', badge: '重鑄契機', tone: 'item',
-        primaryTag: '單手 OK 續戰', secondaryTag: '左揮翻面', joiner: '或',
-        title: '翻面鑑定或直接續戰',
-        label: '將同一物品翻面能震裂鏡殼',
+        handLabel: '重鑄', badge: '二階段', tone: 'item',
+        primaryTag: '👌 續戰', secondaryTag: '👈揮翻面', joiner: '或',
+        title: '翻面再鑑定 或 👌 續戰',
+        label: '翻面可震裂鏡殼',
       }
       : {
         pose: 'pinch', hand: 'right',
-        handLabel: '單手 OK', badge: '繼續對戰', tone: 'nav',
-        title: '比單手 OK 沿用武器續戰',
-        label: '準備迎戰濾鏡魔女的第二階段',
+        handLabel: '👌', badge: '續戰', tone: 'nav',
+        title: '👌 繼續對戰',
+        label: '迎戰照片本人',
       };
   } else if (scene === 'corridor') {
     prompt = {
       pose: 'corridor', direction: 'both', hand: 'both',
-      handLabel: '張掌揮動', badge: '校園長廊', tone: 'nav',
-      title: '張掌左右揮動前進',
-      label: '每揮動一次就能向前邁出一步',
+      handLabel: '🖐️', badge: '校園長廊', tone: 'nav',
+      title: '🖐️ 左右揮掌前進',
+      label: '每揮一次邁出一步',
     };
   } else if (scene === 'chapter-clear' && handActive) {
-    prompt = { pose: 'pinch', hand: 'right', handLabel: '單手 OK',
-      badge: '終戰', tone: 'ready', title: '比單手 OK · 推開契約門', label: '前往宇宙客服結算舞台' };
+    prompt = {
+      pose: 'pinch', hand: 'right', handLabel: '👌',
+      badge: '終戰', tone: 'ready', title: '👌 推開契約門', label: '前往契約結算舞台',
+    };
   } else if (scene === 'archive-choice' && handActive) {
     prompt = {
       pose: 'pinch', second: 'victory', hand: 'both',
-      handLabel: '單手選擇', badge: '實物取捨', tone: 'item',
-      primaryTag: '單手 OK 沿用', secondaryTag: '比 V 換物', joiner: '或',
-      title: '沿用原件或更換實物',
-      label: '留住同一件實物可觸發額外破綻',
+      handLabel: '取捨', badge: '實物選擇', tone: 'item',
+      primaryTag: '👌 沿用', secondaryTag: '✌️ 換物', joiner: '或',
+      title: '👌 沿用原件 ／ ✌️ 換物',
+      label: '沿用可延長反擊窗口',
     };
   } else if (scene === 'ending' && handActive) {
     prompt = {
       pose: 'pinch', hand: 'right',
-      handLabel: '單手 OK', badge: '終幕', tone: 'nav',
-      title: '比單手 OK · 回到標題',
-      label: '可隨時重新遊玩或讀取存檔',
+      handLabel: '👌', badge: '終幕', tone: 'nav',
+      title: '👌 回到標題',
+      label: '可重玩或讀取存檔',
     };
   } else if (scene === 'fight' && battle) {
     const { phase, aim, interruptReady } = battle;
@@ -3189,99 +3627,139 @@ function updateGestureHint() {
     const suggestedSpell = [battle.weakness, currentChapter().unlock, ...unlockedSpells]
       .find((spell) => unlockedSpells.includes(spell) && spell !== battle.immunity) || 'fire';
     const safe = aim === 'left' ? 'right' : 'left';
-    const side = safe === 'left' ? '左' : '右';
+    const safeEmoji = safe === 'left' ? '👈' : '👉';
+    const safeLabel = safe === 'left' ? '左' : '右';
+
     if (['transfigure', 'won', 'lost', 'reforge'].includes(phase)) {
       prompt = null;
-    } else if (stream && !pairedHands && (trackedHands.left || trackedHands.right)) {
+    } else if (battle.aimingLightning) {
+      priority = 3;
+      const laneEmoji = battle.bossLane === 'left' ? '👈 左' : battle.bossLane === 'right' ? '👉 右' : '☝️ 中';
       prompt = {
-        pose: 'open', second: 'fist', hand: 'left',
-        handLabel: '舉起雙手', badge: '雙手分工', tone: 'nav',
-        primaryTag: '左手選技／握拳防禦', secondaryTag: '右手張掌施放', joiner: '+',
-        title: '請將雙手都舉進鏡頭中',
-        label: '左手選法術或握拳防禦 · 右手待機並張掌施放',
+        pose: 'point', direction: battle.bossLane === 'center' ? 'center' : battle.bossLane, hand: 'right',
+        handLabel: '⚡ 鎖定', badge: '瞬雷方位', tone: 'lightning',
+        title: `右 ${laneEmoji} 瞄準弱點落雷！`,
+        label: '打對本體方位觸發暴擊麻痺',
       };
-    } else if (openingSpell) {
-      if (battle.chargeElement === openingSpell && interruptReady) {
-        prompt = {
-          pose: 'open', hand: 'right',
-          handLabel: '右手施放', badge: '⚡ 破綻追擊', tone: 'ready',
-          title: `右手張掌 · 轟出${SPELLS[openingSpell].name}`,
-          label: '趁實物引出的破綻立刻釋放！',
-        };
-      } else {
-        prompt = {
-          pose: spellGestures[openingSpell].pose, hand: 'left',
-          handLabel: '左手蓄力',
-          badge: `追擊 ${SPELLS[openingSpell].name}`, tone: openingSpell,
-          title: `左手${spellGestures[openingSpell].label} · ${SPELLS[openingSpell].name}`,
-          label: '蓄滿後以右手張掌打出高傷追擊',
-        };
-      }
     } else if (dodgePhases.includes(phase)) {
+      // Chapter 4 stability fix: immediate, unified safe-side dodge cue (never hijacked by !pairedHands!)
+      priority = 3;
       prompt = {
         pose: 'point',
         second: itemReady ? 'pinch' : undefined,
-        direction: phase === 'sidestep' ? safe : 'both',
+        direction: safe,
         hand: 'right',
-        handLabel: '右手指向', badge: '⚠ 抓擊警告', tone: 'dodge',
-        primaryTag: phase === 'sidestep' ? `指向${side}側` : '指向安全側',
-        secondaryTag: itemReady ? (itemReady.original ? '右手 OK 出示原件' : '右手 OK 實物') : '',
+        handLabel: `右 ${safeEmoji}`, badge: '⚠️ 抓擊閃避', tone: 'dodge',
+        primaryTag: `${safeEmoji} ${safeLabel}閃`,
+        secondaryTag: itemReady ? '右 👌 驗件' : '',
         joiner: '或',
-        title: phase === 'sidestep' ? `食指指向${side}側閃避！` : '聽聲辨位 · 指向安全側',
-        label: itemReady ? `抓擊無法格擋，也可右手 OK 觸發「${itemReady.title}」` : '抓擊會穿透防禦，務必指向安全側閃避',
+        title: `右 ${safeEmoji} 往${safeLabel}閃避！`,
+        label: itemReady ? `抓擊穿透防禦 · 或右 👌 ${itemReady.title}` : '抓擊穿透防禦（滿蓄 🤟 風印可切斷）',
       };
+    } else if (openingSpell) {
+      priority = 2;
+      if (battle.chargeElement === openingSpell && interruptReady) {
+        prompt = {
+          pose: 'open', hand: 'right',
+          handLabel: '右 🖐️', badge: '⚡ 追擊就緒', tone: 'ready',
+          title: `右 🖐️ 轟出${SPELLS[openingSpell].name}！`,
+          label: '趁破綻立即施放',
+        };
+      } else {
+        const g = spellGestures[openingSpell];
+        prompt = {
+          pose: g.pose, hand: 'left',
+          handLabel: `左 ${g.emoji}`,
+          badge: `追擊 ${SPELLS[openingSpell].name}`, tone: openingSpell,
+          title: `左 ${g.emoji} ${SPELLS[openingSpell].name}`,
+          label: '蓄滿後右 🖐️ 追擊',
+        };
+      }
     } else if (itemReady) {
+      priority = 2;
       prompt = {
         pose: 'pinch', hand: 'right',
-        handLabel: '右手 OK',
+        handLabel: '右 👌',
         badge: '✦ 實物破綻', tone: 'item',
-        title: battle.chapter.id === 'mirror' ? '讓實物貼上鏡光後比 OK' : `右手 OK · ${itemReady.title}`,
-        label: battle.chapter.id === 'mirror' ? '左右移動手中輪廓，光束亮起時右手比 OK' : '右手比 OK（👌）出示實物創造破綻',
+        title: battle.chapter.id === 'mirror' ? '對準補光 → 右 👌' : `右 👌 ${itemReady.title}`,
+        label: battle.chapter.id === 'mirror' ? '移物截光後比 👌' : '出示實物創造破綻',
       };
     } else if (battle.chargeElement === battle.immunity) {
+      priority = 2;
+      const g = spellGestures[suggestedSpell];
       prompt = {
-        pose: spellGestures[suggestedSpell].pose, hand: 'left',
-        handLabel: '左手換招',
-        badge: '敵人免疫中', tone: suggestedSpell,
-        title: `左手改比${spellGestures[suggestedSpell].label} · ${SPELLS[suggestedSpell].name}`,
-        label: `牠能擋下${SPELLS[battle.immunity].name}，立刻換屬性`,
+        pose: g.pose, hand: 'left',
+        handLabel: `左 ${g.emoji}`,
+        badge: '免疫換招', tone: suggestedSpell,
+        title: `左 ${g.emoji} 改用${SPELLS[suggestedSpell].name}`,
+        label: `免疫${SPELLS[battle.immunity].name}`,
       };
     } else if (interruptReady) {
-      const elemName = SPELLS[battle.chargeElement]?.name || '法術';
+      priority = 2;
+      const spec = SPELLS[battle.chargeElement];
       prompt = {
         pose: 'open', hand: 'right',
-        handLabel: '右手施放', badge: '⚡ 破招就緒', tone: 'ready',
-        title: `右手張掌 · 施放${elemName}！`,
-        label: '蓄力已達破招門檻，可打斷敵方攻勢',
+        handLabel: spec?.allowSwipeCast ? '右 🖐️/揮' : '右 🖐️',
+        badge: '⚡ 破招就緒', tone: 'ready',
+        title: spec?.requiresAim ? `右 🖐️ 鎖定${spec.name}方位！` : `右 🖐️ 施放${spec?.name || '法術'}！`,
+        label: '可打斷敵方聚氣',
       };
     } else if (phase === 'windup' || phase === 'counter') {
-      const spell = suggestedSpell;
+      const g = spellGestures[suggestedSpell];
       prompt = {
-        pose: spellGestures[spell].pose, hand: 'left',
-        handLabel: '左手蓄力',
-        badge: spell === battle.weakness ? '屬性克制' : '聚力破招', tone: spell,
-        title: `左手${spellGestures[spell].label} · ${SPELLS[spell].name}`,
-        label: '蓄滿後右手張掌破招 · 來不及則左手握拳防禦',
+        pose: g.pose, hand: 'left',
+        handLabel: `左 ${g.emoji}`,
+        badge: suggestedSpell === battle.weakness ? '弱點推薦' : '蓄力破招', tone: suggestedSpell,
+        title: `左 ${g.emoji} ${SPELLS[suggestedSpell].name}`,
+        label: '來不及則左 ✊ 完美格擋',
       };
     } else if (phase === 'staggered' || phase === 'exposed') {
       const spell = battle.chargeElement !== 'none' ? battle.chargeElement : suggestedSpell;
+      const g = spellGestures[spell];
       prompt = {
-        pose: 'open', hand: 'right',
-        handLabel: '右手追擊', badge: '✦ 破防空檔', tone: 'ready',
-        title: '趁破綻蓄力 · 右手張掌轟擊',
-        label: `推薦以左手蓄「${SPELLS[spell].name}」追擊`,
+        pose: g.pose, hand: 'left',
+        handLabel: `左 ${g.emoji}`, badge: '✦ 破防爆發', tone: 'ready',
+        title: `左 ${g.emoji} 蓄力 → 右 🖐️ 痛擊`,
+        label: `推薦 ${SPELLS[spell].name}`,
+      };
+    } else if (stream && !pairedHands && (trackedHands.left || trackedHands.right)) {
+      // Quiet low-priority reminder only during idle/recover so it NEVER hijacks dodge/cast cues!
+      prompt = {
+        pose: 'open', second: 'fist', hand: 'left',
+        handLabel: '🙌', badge: '雙手分工', tone: 'nav',
+        primaryTag: '左選技/✊盾', secondaryTag: '右🖐️施放', joiner: '+',
+        title: '雙手入鏡更好操作',
+        label: '左蓄力防禦 · 右施放實物',
       };
     } else {
       prompt = {
         pose: 'fist', hand: 'left',
-        handLabel: '左手防禦', badge: '觀察架勢', tone: 'guard',
-        title: '左手握拳防禦（右手握拳待機）',
-        label: '雙手 OK（👌 + 👌）可開變身手冊與存檔',
+        handLabel: '左 ✊', badge: '備戰', tone: 'guard',
+        title: '左 ✊ 防禦待機',
+        label: '👌👌 變身手冊',
       };
     }
   }
-  gestureHint.hidden = !prompt;
-  if (!prompt) return;
+
+  if (!prompt) {
+    gestureHint.hidden = true;
+    lastHintPriority = 0;
+    return;
+  }
+
+  // Anti-flicker debounce for non-urgent transitions during combat
+  const now = performance.now();
+  const nextSig = `${prompt.pose}|${prompt.direction || ''}|${prompt.title}|${prompt.tone || ''}`;
+  if (!force && scene === 'fight' && gestureHint.dataset.sig && gestureHint.dataset.sig !== nextSig) {
+    if (priority < 3 && priority <= lastHintPriority && now - lastHintRenderedAt < 520) {
+      return;
+    }
+  }
+  gestureHint.dataset.sig = nextSig;
+  lastHintRenderedAt = now;
+  lastHintPriority = priority;
+
+  gestureHint.hidden = false;
   gestureHint.dataset.tone = prompt.tone || 'nav';
   gestureHint.dataset.dual = String(Boolean(prompt.second));
 
@@ -3296,10 +3774,10 @@ function updateGestureHint() {
   const motionCue = $('#gesture-motion-cue');
 
   if (handPill) {
-    handPill.textContent = prompt.handLabel || (prompt.hand === 'left' ? '左手' : prompt.hand === 'right' ? '右手' : '雙手');
+    handPill.textContent = prompt.handLabel || (prompt.hand === 'left' ? '左' : prompt.hand === 'right' ? '右' : '雙手');
     handPill.dataset.hand = prompt.hand || 'both';
   }
-  if (stageBadge) stageBadge.textContent = prompt.badge || '操作指引';
+  if (stageBadge) stageBadge.textContent = prompt.badge || '指引';
 
   showGesturePicture(firstGesture, prompt.pose, prompt.direction, prompt.hand);
   if (primaryTag) {
@@ -3345,22 +3823,8 @@ function queueCombatReaction() {
   // Active combat stays completely silent — dialogue is presented pre- and post-battle only.
 }
 
-function setCombatControls(phase) {
-  const controls = $('#combat-buttons');
-  const layout = dodgePhases.includes(phase) ? 'dodge' : 'spells';
-  const signature = `${layout}/${unlockedSpells.length}`;
-  if (controls.dataset.layout !== signature) {
-    controls.dataset.layout = signature;
-    if (layout === 'dodge') {
-      controls.innerHTML = '<button class="action" data-strike="left">左閃 <kbd>Q</kbd></button><button class="action" data-strike="right">右閃 <kbd>E</kbd></button>';
-    } else {
-      controls.innerHTML = [
-        ...unlockedSpells.map((spell) => `<button class="action" id="btn-charge-${spell}" data-hold="${spell}">${SPELLS[spell].name} <kbd>${spellGestures[spell].key}</kbd></button>`),
-        '<button class="action" id="btn-guard" data-hold="guard">🛡️ 左手防禦 <kbd>S</kbd></button>',
-        '<button class="action primary" id="btn-cast" data-cast="true">✨ 施放 <kbd>Space</kbd></button>',
-      ].join('');
-    }
-  }
+function setCombatControls() {
+  // Bottom combat skill & retreat buttons removed per Issue #6; compact skill strip is rendered in renderSkillStrip().
 }
 
 function renderFinalAct(withEntrance = false) {
@@ -3377,9 +3841,10 @@ function renderFinalAct(withEntrance = false) {
   const finishActIntro = () => {
     updateHandReflection(trackedHands);
     positionBattleVitals(true);
-    const actVoices = ['kyubey-boss', 'kyubey-act2', 'kyubey-act3'];
-    showMonsterSpeech({ text: act.line, tone: 'revealing' });
-    playVoice(actVoices[battle.actIndex]);
+    const lines = battle.actIndex === 0 ? finalChapter.preBattleLines : [
+      { kind: 'kyubey', mood: 'alert', voice: `kyubey-act${index}`, text: act.line },
+    ];
+    startVnSession({ title: `${finalChapter.room} · ${act.title}`, lines, finalLabel: '👌 迎戰', prominentFinal: true });
   };
   if (withEntrance) {
     startMonsterIntro({ frames: battle.actIndex === 1 ? 'kyubeyAwake' : undefined, sprite: act.sprite, room: finalChapter.room,
@@ -3468,11 +3933,26 @@ function beginMonsterFarewell() {
     playSound('echo', .35);
     battleDeparture = { battle: defeated, due: animationClock + 770 };
   };
-  if (chapter.lastWords) {
-    if (finalActive) playVoice('kyubey-lastwords');
-    else if (VOICE_MAP[`${chapter.id}-last`]) playVoice(`${chapter.id}-last`);
-    showMonsterSpeech({ text: chapter.lastWords, tone: 'farewell', onDismiss: depart });
-  } else depart();
+  const farewellVoice = finalActive ? 'kyubey-lastwords' : `${chapter.id}-last`;
+  const postLines = chapter.postBattleLines?.length
+    ? chapter.postBattleLines
+    : chapter.lastWords
+      ? [{ kind: finalActive ? 'kyubey' : 'monster', text: chapter.lastWords }]
+      : [];
+  if (postLines.length) {
+    const lines = postLines.map((line, index) => index === 0 && chapter.lastWords && VOICE_MAP[farewellVoice]
+      ? { ...line, text: chapter.lastWords, voice: farewellVoice }
+      : line);
+    startVnSession({
+      title: `${chapter.room} · 戰後餘波`,
+      lines,
+      finalLabel: chapterIndex < chapters.length - 1 ? '👌 踏入長廊' : '👌 繼續',
+      prominentFinal: true,
+      onComplete: depart,
+    });
+  } else {
+    depart();
+  }
 }
 
 function finishMonsterDeparture() {
@@ -3705,23 +4185,40 @@ function activeInputStance() {
   return 'idle';
 }
 
-function castChargedSpell() {
-  if (!battle || battle.blocksPlayerAttack || manuscript.open || game.dataset.speaker || arenaIntroLock || document.body.dataset.screen !== 'fight') return false;
-  if (battle.charge < 0.08) {
-    coach('先用變身手冊裡的手勢蓄力，再張開右手施放。');
-    return false;
+function castChargedSpell({ viaSwipe = false } = {}) {
+  if (!battle || manuscript.open || game.dataset.speaker || vnSession || arenaIntroLock || document.body.dataset.screen !== 'fight') return false;
+  if (battle.charge < 0.08) return false;
+  const castResult = battle.releaseCast({ viaSwipe });
+  if (castResult === 'aiming') {
+    lightningAimHover = { lane: null, since: 0 };
+    playGestureSfx('aim-start');
+    syncCombatHud();
+    updateGestureHint(true);
+    return true;
   }
-  const castOk = battle.releaseCast();
-  if (castOk) {
+  if (castResult) {
     spellCastSeq++;
     renderFight();
     syncCombatHud();
   }
-  return castOk;
+  return Boolean(castResult);
+}
+
+function fireLightningAtLane(lane) {
+  if (!battle?.aimingLightning) return false;
+  lightningAimHover = { lane: null, since: 0 };
+  const ok = battle.confirmLightningAim(lane);
+  if (ok) {
+    spellCastSeq++;
+    renderFight();
+    syncCombatHud();
+    updateGestureHint(true);
+  }
+  return ok;
 }
 
 function triggerConsumable() {
-  if (!battle || manuscript.open || game.dataset.speaker || arenaIntroLock || document.body.dataset.screen !== 'fight') return false;
+  if (!battle || manuscript.open || game.dataset.speaker || vnSession || arenaIntroLock || document.body.dataset.screen !== 'fight') return false;
   const collision = getMirrorCollision();
   if (collision && !collision.count) {
     $('#battle-status').textContent = '實物還沒碰到鏡光。等光束接觸輪廓再捏合。';
@@ -3735,7 +4232,7 @@ function triggerConsumable() {
 }
 
 function strike(side) {
-  if (!battle || manuscript.open || game.dataset.speaker || arenaIntroLock) return;
+  if (!battle || manuscript.open || game.dataset.speaker || vnSession || arenaIntroLock) return;
   if (!dodgePhases.includes(battle.phase)) {
     castChargedSpell();
     return;
@@ -3791,7 +4288,7 @@ function holdGestureTrigger(key, active, holdMs, now, action) {
 }
 
 function handleManuscriptGesture(hands, gestures, now) {
-  if (document.body.dataset.screen === 'title' || confirmDialog?.open) return false;
+  if (document.body.dataset.screen === 'title' || document.body.dataset.screen === 'analyzing' || confirmDialog?.open) return false;
   const pinches = hands.filter((hand) => hand.pose === 'pinch');
   if (!pinches.length) dualPinchLatched = false;
   if (pinches.length === 2) {
@@ -3806,6 +4303,38 @@ function handleManuscriptGesture(hands, gestures, now) {
   dualPinchSince = null;
   if (dualPinchLatched) return true;
   if (!manuscript.open) return false;
+
+  // Support single-hand ✊ hold to return from sub-panel or close manuscript back to game!
+  const fistBar = $('#manuscript-fist-bar');
+  const hasFist = hands.some((h) => h.pose === 'fist') && !(trackedHands.left && ['point', 'victory', 'three'].includes(trackedHands.left.pose));
+  if (hasFist && now >= readyAt) {
+    if (!manuscriptFistHold.since) {
+      manuscriptFistHold = { since: now, lastTickAt: now };
+      playGestureSfx('select');
+    }
+    const targetMs = manuscriptSubMode === 'main' ? MANUSCRIPT_BACK_MS : 950;
+    const elapsed = now - manuscriptFistHold.since;
+    const pct = Math.min(100, Math.round((elapsed / targetMs) * 100));
+    if (fistBar) fistBar.style.setProperty('--hold-pct', `${pct}%`);
+    if (now - manuscriptFistHold.lastTickAt >= 260) {
+      manuscriptFistHold.lastTickAt = now;
+      playGestureSfx('hold-tick', { progress: pct / 100 });
+    }
+    if (elapsed >= targetMs) {
+      manuscriptFistHold = { since: 0, lastTickAt: 0 };
+      if (fistBar) fistBar.style.setProperty('--hold-pct', '0%');
+      readyAt = now + 700;
+      playGestureSfx('back');
+      if (manuscriptSubMode !== 'main') setManuscriptView('main');
+      else closeManuscript();
+    }
+    return true;
+  }
+  if (manuscriptFistHold.since) {
+    manuscriptFistHold = { since: 0, lastTickAt: 0 };
+    if (fistBar) fistBar.style.setProperty('--hold-pct', '0%');
+  }
+
   handleMenuGestures(manuscriptSubMode === 'main' ? 'manuscript-main' : 'manuscript-slots', now);
   return true;
 }
@@ -3813,7 +4342,10 @@ function handleManuscriptGesture(hands, gestures, now) {
 function handleRedemptionGestures(hands, gestures, now) {
   if (now < readyAt) return;
   if (redemptionBeat === 'signature') {
-    if (gestures.includes('right')) approachContract();
+    if (gestures.includes('pinch') || gestures.includes('right')) {
+      playGestureSfx('ok');
+      approachContract();
+    }
     return;
   }
   if (redemptionBeat === 'return') {
@@ -3837,7 +4369,7 @@ function handleRedemptionGestures(hands, gestures, now) {
   const palms = hands.filter(({ stablePose }) => stablePose === 'open');
   const spread = palms.length === 2 && Math.abs(palms[0].x - palms[1].x) >= .22
     && Math.abs(palms[0].y - palms[1].y) <= .36;
-  const message = spread ? '再用力拉開一點' : palms.length === 2 ? '把契約拉到兩側' : '雙手往兩側拉開契約';
+  const message = spread ? '再用力拉開一點！' : palms.length === 2 ? '🖐️🖐️ 把契約拉向兩側' : '雙手 🖐️ 向兩側拉開契約';
   const instruction = $('#embrace-instruction');
   if (instruction.textContent !== message) instruction.textContent = message;
   embraceHint.dataset.tracking = spread ? 'open' : 'waiting';
@@ -3856,6 +4388,7 @@ function handleGestures(hands, gestures, now, aspect) {
   if (screenName === 'title') {
     if (!cameraCalibrated) {
       if (stream && tracker && (gestures.includes('pinch') || hands.some((h) => h.pose === 'pinch'))) {
+        playGestureSfx('ok');
         completeCalibration();
       }
       return;
@@ -3865,9 +4398,16 @@ function handleGestures(hands, gestures, now, aspect) {
   }
 
   if (screenName === 'showcase') {
-    if (now >= readyAt && gestures.includes('pinch')) {
-      readyAt = now + 800;
-      confirmShowcase();
+    if (now >= readyAt) {
+      if (gestures.includes('pinch')) {
+        readyAt = now + 800;
+        playGestureSfx('ok');
+        confirmShowcase();
+      } else if (gestures.includes('fist')) {
+        readyAt = now + 800;
+        playGestureSfx('back');
+        retakeShowcase();
+      }
     }
     return;
   }
@@ -3886,13 +4426,18 @@ function handleGestures(hands, gestures, now, aspect) {
     if (screenName === 'story') {
       if (gestures.includes('pinch')) {
         readyAt = now + 520;
-        playSound('evade', .28);
         advancePrologue();
+        return;
+      }
+      if (gestures.includes('fist')) {
+        readyAt = now + 520;
+        prevPrologueLine();
         return;
       }
     } else if (screenName === 'entry') {
       if (gestures.includes('pinch')) {
         readyAt = now + 900;
+        playGestureSfx('ok');
         if (stream && vision) beginScan();
         else startDemo();
         return;
@@ -3901,6 +4446,7 @@ function handleGestures(hands, gestures, now, aspect) {
       if (tutorialPhase === 'manuscript-open') return;
       if (gestures.includes('pinch')) {
         readyAt = now + 800;
+        playGestureSfx('ok');
         startFight();
         return;
       }
@@ -3908,30 +4454,38 @@ function handleGestures(hands, gestures, now, aspect) {
       const refinement = $('[data-action="refine"]');
       if (refinement && gestures.includes('left')) {
         readyAt = now + 950;
+        playGestureSfx('select');
         refine();
         return;
       }
       if (gestures.includes('pinch')) {
         readyAt = now + 800;
+        playGestureSfx('ok');
         startFight();
         return;
       }
     } else if (screenName === 'chapter-clear') {
       if (gestures.includes('pinch') || gestures.includes('right')) {
         readyAt = now + 850;
+        playGestureSfx('ok');
         enterFinalStage();
         return;
       }
     } else if (screenName === 'archive-choice') {
-      if (holdGestureTrigger('archive-swap', pose === 'victory', 620, now, () => ($('[data-action="swap-gear"]') || $('[data-action="demo"]'))?.click())) return;
+      if (holdGestureTrigger('archive-swap', pose === 'victory', 620, now, () => {
+        playGestureSfx('select');
+        ($('[data-action="swap-gear"]') || $('[data-action="demo"]'))?.click();
+      })) return;
       if (gestures.includes('pinch')) {
         readyAt = now + 850;
+        playGestureSfx('ok');
         $('[data-action="keep-gear"]')?.click();
         return;
       }
     } else if (screenName === 'ending') {
       if (gestures.includes('pinch')) {
         readyAt = now + 850;
+        playGestureSfx('ok');
         showTitleScreen();
         return;
       }
@@ -3940,19 +4494,21 @@ function handleGestures(hands, gestures, now, aspect) {
 
   if (!battle || screenName !== 'fight') return;
 
-  // Tutorial Step 2: wait for single-hand OK to advance from dual-logic explanation to guard drill
+  // Tutorial Step 2: wait for 👌 to advance from dual-logic explanation to guard drill
   if (tutorialPhase === 'dual-logic') {
     if (now >= readyAt && gestures.includes('pinch')) {
       readyAt = now + 650;
+      playGestureSfx('ok');
       advanceOnboardingFromLogic();
     }
     return;
   }
 
-  // Subsequent Chapters (2~5) New-Spell Quick Check
+  // Subsequent Chapters New-Spell Quick Check
   if (newSpellDrill) {
     const rightPose = trackedHands.right?.pose || 'rest';
     if (now >= readyAt && gestures.includes('pinch')) {
+      playGestureSfx('ok');
       finishNewSpellDrill(true);
       prevRightPose = rightPose;
       return;
@@ -3961,6 +4517,32 @@ function handleGestures(hands, gestures, now, aspect) {
       finishNewSpellDrill(false);
     }
     prevRightPose = rightPose;
+    return;
+  }
+
+  // Lightning Directional Aim Mode: point 👉 / 👈 / ☝️ with right hand to drop targeted lightning!
+  if (battle.aimingLightning) {
+    const pointer = trackedHands.right || hands[0];
+    let lane = null;
+    if (pointer) {
+      const pt = pointingTarget(pointer, aspect);
+      if (pt === 'left' || pt === 'right') lane = pt;
+      else if (pt === 'up' || pt === 'center') lane = 'center';
+      else if (pointer.pose === 'point' || pointer.pose === 'open') {
+        const mx = 1 - pointer.x;
+        lane = mx < 0.36 ? 'left' : mx > 0.64 ? 'right' : 'center';
+      }
+    }
+    if (lane !== lightningAimHover.lane) {
+      lightningAimHover = { lane, since: now };
+      if (lane) playGestureSfx('aim-lock', { pan: lane === 'left' ? -0.6 : lane === 'right' ? 0.6 : 0 });
+    }
+    const lockMs = battle.weapon?.style === 'prism_focus' ? 120 : 210;
+    if (lane && now - lightningAimHover.since >= lockMs) {
+      castCooldownUntil = now + 450;
+      fireLightningAtLane(lane);
+    }
+    prevRightPose = trackedHands.right?.pose || 'rest';
     return;
   }
 
@@ -3975,21 +4557,46 @@ function handleGestures(hands, gestures, now, aspect) {
   if (mayUseItem && rightPinchSince !== null && !rightPinchUsed && now - rightPinchSince >= 230) {
     rightPinchUsed = true;
     prevRightPose = rightPose;
+    playGestureSfx('ok');
     consumableCooldownUntil = now + (triggerConsumable() ? 950 : 180);
     return;
   }
+
   const dodging = dodgePhases.includes(battle.phase);
   handlePointing(hands, now, aspect);
   if (dodging) {
     const safeSide = battle.aim === 'left' ? 'right' : 'left';
+    // Allow high-charge Wind cast/swipe to slice incoming grab!
+    if (battle.chargeElement === 'wind' && battle.charge >= 0.45 && now >= castCooldownUntil
+      && ((rightPose === 'open' && prevRightPose !== 'open') || gestures.includes('left') || gestures.includes('right'))) {
+      castCooldownUntil = now + 420;
+      castChargedSpell({ viaSwipe: true });
+      prevRightPose = rightPose;
+      return;
+    }
     if (dodgePhases.includes(battle.phase) && gestures.includes(safeSide)) strike(safeSide);
+    prevRightPose = rightPose;
     return;
   }
-  if (now < readyAt) return;
+  if (now < readyAt) {
+    prevRightPose = rightPose;
+    return;
+  }
   if (tutorialPhase === 'guard-drill') {
     prevRightPose = rightPose;
     return;
   }
+
+  // Swipe cast for Wind spell OR Gale Blade weapon!
+  const swiped = gestures.includes('left') || gestures.includes('right');
+  const canSwipeCast = battle.chargeElement === 'wind' || battle.weapon?.style === 'swipe_burst';
+  if (swiped && canSwipeCast && battle.charge >= 0.12 && now >= castCooldownUntil) {
+    castCooldownUntil = now + (battle.weapon?.style === 'swipe_burst' ? 320 : 420);
+    castChargedSpell({ viaSwipe: true });
+    prevRightPose = rightPose;
+    return;
+  }
+
   if (battle.charge >= 0.12 && rightPose === 'open' && prevRightPose !== 'open' && now >= castCooldownUntil) {
     castCooldownUntil = now + 450;
     castChargedSpell();
@@ -4069,19 +4676,65 @@ function readHands(now) {
     const openPalmTravel = scene === 'story' || scene === 'corridor' || scene === 'chapter-clear'
       || scene === 'redemption' && redemptionBeat === 'signature';
     const { hands, gestures } = gestureReader.read(result, now, aspect, openPalmTravel);
+
+    // Full interaction lock while Kyubey is appraising the item
+    if (scene === 'analyzing') {
+      drawHands(canvas, video, hands);
+      setTracking('鑑定鎖定中…');
+      return;
+    }
+
+    drawHands(canvas, video, hands);
+    moveVirtualHands(hands);
+
+    const poseLabels = { open: '🖐️', victory: '✌️', fist: '✊', pinch: '👌', point: '☝️', thumb: '👍', three: '🤟', neutral: '…' };
+    const lText = trackedHands.left ? `左${poseLabels[trackedHands.left.pose] || ''}` : '';
+    const rText = trackedHands.right ? `右${poseLabels[trackedHands.right.pose] || ''}` : '';
+    setTracking(hands.length ? [lText, rText].filter(Boolean).join(' · ') : '將手伸入鏡中');
+
+    // Confirm dialog gesture hold (👌 1.5s confirm / ✊ 1.5s cancel)
+    if (handleConfirmDialogGestures(hands, now)) return;
+
+    if (transformSplash && !transformSplash.hidden) {
+      if (now >= readyAt && gestures.includes('pinch')) {
+        readyAt = now + 520;
+        playGestureSfx('ok');
+        finishTransformSplash();
+      }
+      return;
+    }
     if (document.body.dataset.intro) {
       if (now >= readyAt && gestures.includes('pinch')) {
         readyAt = now + 520;
+        playGestureSfx('ok');
         advanceMonsterIntro();
       }
       return;
     }
-    if (game.dataset.speaker) {
-      if (now >= speakerReadyAt && gestures.includes('pinch')) dismissSpeaker();
+
+    // Unified VN overlay (in-game Kyubey & pre/post-battle narratives): 👌 next, ✊ prev
+    if (vnSession) {
+      if (handleManuscriptGesture(hands, gestures, now)) return;
+      if (now >= readyAt) {
+        if (gestures.includes('pinch')) {
+          readyAt = now + 520;
+          advancePrologue();
+        } else if (gestures.includes('fist')) {
+          readyAt = now + 520;
+          prevPrologueLine();
+        }
+      }
       return;
     }
-    drawHands(canvas, video, hands);
-    moveVirtualHands(hands);
+
+    if (game.dataset.speaker) {
+      if (now >= speakerReadyAt && gestures.includes('pinch')) {
+        playGestureSfx('ok');
+        dismissSpeaker();
+      }
+      return;
+    }
+
     arena.classList.toggle('lit', hands.length > 0);
     if (hands.length) {
       arena.style.setProperty('--hand-x', `${(1 - hands[0].x) * 100}%`);
@@ -4089,21 +4742,19 @@ function readHands(now) {
     }
     const swipe = gestures.find((gesture) => gesture === 'left' || gesture === 'right');
     if (swipe) swipeFeedback = { direction: swipe, until: now + 480 };
-    const poseLabels = { open: '張掌', victory: '比 V', fist: '握拳', pinch: 'OK', point: '指點', thumb: '豎拇指', three: '三指', neutral: '追蹤中' };
-    const lText = trackedHands.left ? `左:${poseLabels[trackedHands.left.pose] || trackedHands.left.pose}` : '';
-    const rText = trackedHands.right ? `右:${poseLabels[trackedHands.right.pose] || trackedHands.right.pose}` : '';
-    setTracking(hands.length ? [lText, rText].filter(Boolean).join(' · ') : '將手伸入鏡中');
+
     if (handleManuscriptGesture(hands, gestures, now)) {
       rightPinchSince = null;
       rightPinchUsed = false;
       return;
     }
-    if (document.body.dataset.screen === 'scan') {
+    if (scene === 'scan') {
       checkStable(hands, now);
       if (now >= readyAt) {
         const soloPose = (trackedHands.left || trackedHands.right || hands[0])?.pose;
         if (gestures.includes('pinch')) {
           readyAt = now + 950;
+          playGestureSfx('ok');
           capture();
         } else {
           holdGestureTrigger('scan-demo', soloPose === 'victory', 850, now, startDemo);
@@ -4117,28 +4768,16 @@ function readHands(now) {
     canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
     arena.classList.remove('lit');
     moveVirtualHands([]);
-    setTracking('手勢偵測中止，可用按鍵');
+    setTracking('手勢偵測中止，請重開鏡頭');
   }
 }
 
-function positionBattleVitals(force = false) {
-  if (!force && !vitalsDirty) return;
+function positionBattleVitals() {
   vitalsDirty = false;
-  const stage = arena.getBoundingClientRect();
-  if (!stage.width || !stage.height) return;
-  const sprite = enemySprite.getBoundingClientRect();
-  const controls = combatControls.getBoundingClientRect();
-  const footerTop = controls.height ? controls.top : stage.bottom;
-  const floor = footerTop - stage.top;
-  const x = Math.round(sprite.left - stage.left + sprite.width / 2);
-  const y = Math.round(Math.max(0, Math.min(sprite.bottom - stage.top + 4, floor - enemyVitals.offsetHeight - 8)));
-  enemyVitals.style.left = `${x}px`;
-  enemyVitals.style.top = `${y}px`;
-  game.style.setProperty('--combat-footer-height', `${Math.ceil(controls.height)}px`);
 }
 
 function frame(now) {
-  if (!document.hidden && (manuscript.open || game.dataset.speaker)) {
+  if (!document.hidden && (manuscript.open || confirmDialog?.open || game.dataset.speaker || vnSession)) {
     lastFrame = null;
     lastAnimation = undefined;
     readHands(now);
@@ -4221,12 +4860,10 @@ function frame(now) {
 panel.addEventListener('click', (event) => {
   switch (event.target.closest('[data-action]')?.dataset.action) {
     case 'title-start':
-      fullscreen();
       void unlockAudioAndScore().then(() => playSound('popup', .68));
       showPrologue(0);
       break;
     case 'title-skip':
-      fullscreen();
       metGuide = true;
       void unlockAudioAndScore();
       enterCampaign(true);
@@ -4238,12 +4875,11 @@ panel.addEventListener('click', (event) => {
       void openCamera(false);
       break;
     case 'enter':
-      fullscreen();
       if (stream && vision) beginScan();
       else if (stream) startDemo();
       else void openCamera(true);
       break;
-    case 'demo': fullscreen(); startDemo(); break;
+    case 'demo': startDemo(); break;
     case 'upload': upload.click(); break;
     case 'capture': capture(); break;
     case 'back': back(); break;
@@ -4286,19 +4922,11 @@ $('#btn-calibrate-camera')?.addEventListener('click', () => {
 });
 $('#btn-title-new')?.addEventListener('click', () => {
   if (!cameraCalibrated) return;
-  fullscreen();
   startNewGame();
 });
 vnBox?.addEventListener('click', (event) => {
   if (event.target.closest('button')) return;
   advancePrologue();
-});
-vnBox?.addEventListener('keydown', (event) => {
-  if (event.target.closest('button')) return;
-  if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault();
-    advancePrologue();
-  }
 });
 $('#vn-prev')?.addEventListener('click', (event) => {
   event.stopPropagation();
@@ -4307,11 +4935,29 @@ $('#vn-prev')?.addEventListener('click', (event) => {
 $('#vn-skip')?.addEventListener('click', (event) => {
   event.stopPropagation();
   finishVnTypewriter();
+  if (vnSession) {
+    closeVnSession(false);
+    return;
+  }
   metGuide = true;
   enterCampaign(true);
 });
 $('#btn-showcase-confirm')?.addEventListener('click', () => confirmShowcase());
 $('#btn-showcase-retake')?.addEventListener('click', () => retakeShowcase());
+
+// Lightning directional lane click fallback
+lightningLanes?.addEventListener('click', (event) => {
+  const btn = event.target.closest('.lane-beacon');
+  if (btn?.dataset.lane) fireLightningAtLane(btn.dataset.lane);
+});
+
+// Collapsed top-right system popover menu sync
+function closeSysMenu() {
+  if (sysMenu?.matches(':popover-open')) sysMenu.hidePopover?.();
+}
+sysMenu?.addEventListener('toggle', (event) => {
+  sysMenuTrigger?.setAttribute('aria-expanded', String(event.newState === 'open'));
+});
 
 $('#manuscript-opt-main')?.addEventListener('click', async (event) => {
   const btn = event.target.closest('[data-opt-action]');
@@ -4374,57 +5020,24 @@ upload.addEventListener('change', async () => {
 });
 
 $('#full').addEventListener('click', () => {
+  closeSysMenu();
   if (document.fullscreenElement) void document.exitFullscreen();
   else fullscreen();
 });
 document.addEventListener('fullscreenchange', () => {
   const active = Boolean(document.fullscreenElement);
   $('#full').setAttribute('aria-pressed', active);
-  $('#full').textContent = active ? '退出全螢幕' : '全螢幕';
+  $('#full').textContent = active ? '⛶ 退出全螢幕' : '⛶ 全螢幕';
 });
-$('#retreat').addEventListener('click', () => equip());
 $('#camera-off').addEventListener('click', () => disableCamera());
 $('#lens').addEventListener('click', () => {
+  closeSysMenu();
   if (!mirror.hidden) disableCamera();
   else void openCamera();
 });
-$('#combat-buttons').addEventListener('pointerdown', (event) => {
-  const holdBtn = event.target.closest('[data-hold]');
-  if (!holdBtn || manuscript.open || document.body.dataset.screen !== 'fight') return;
-  event.preventDefault();
-  const kind = holdBtn.dataset.hold;
-  holdInput = { [kind]: true };
-  pointerHold = kind;
-  syncCombatHud();
-});
-function releasePointerHold() {
-  if (!pointerHold) return;
-  holdInput[pointerHold] = false;
-  pointerHold = null;
-  syncCombatHud();
-}
-window.addEventListener('pointerup', releasePointerHold);
-window.addEventListener('pointercancel', releasePointerHold);
 window.addEventListener('blur', () => {
   holdInput = {};
   pointerHold = null;
-});
-$('#combat-buttons').addEventListener('click', (event) => {
-  const strikeBtn = event.target.closest('[data-strike]');
-  if (strikeBtn) {
-    strike(strikeBtn.dataset.strike);
-    arena.focus({ preventScroll: true });
-    return;
-  }
-  const castBtn = event.target.closest('[data-cast]');
-  if (castBtn) {
-    castChargedSpell();
-    arena.focus({ preventScroll: true });
-  }
-});
-$('#use-consumable')?.addEventListener('click', () => {
-  triggerConsumable();
-  arena.focus({ preventScroll: true });
 });
 $('#tip-close').addEventListener('click', () => {
   stopVoice();
@@ -4436,7 +5049,6 @@ window.addEventListener('resize', () => {
   vitalsDirty = true;
   refreshCachedHandPositions();
   positionSpeaker();
-  if (document.body.dataset.screen === 'fight') positionBattleVitals(true);
   if (document.body.dataset.screen === 'corridor' && corridorPose) drawCorridorPose(corridorPose);
 });
 corridorCanvas.addEventListener('webglcontextlost', () => {
@@ -4445,6 +5057,7 @@ corridorCanvas.addEventListener('webglcontextlost', () => {
 });
 
 $('#guide-open').addEventListener('click', () => {
+  closeSysMenu();
   if (!canTalkToGuide()) return;
   if (!$('#conversation').children.length) appendDialogue('Q 比', guideHint());
   hideTip();
@@ -4452,7 +5065,15 @@ $('#guide-open').addEventListener('click', () => {
   audio.updateChargeHum(false);
   guide.showModal();
   duckScore();
-  $('#guide-question').focus();
+});
+$('#guide-quick-chips')?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-quick-q]');
+  if (!btn || guiding) return;
+  const field = $('#guide-question');
+  if (field) {
+    field.value = btn.dataset.quickQ;
+    $('#guide-form')?.requestSubmit();
+  }
 });
 $('#guide-close').addEventListener('click', () => guide.close());
 guide.addEventListener('close', () => {
@@ -4501,10 +5122,10 @@ $('#guide-form').addEventListener('submit', async (event) => {
     appendDialogue(live ? 'Q 比' : 'Q 比 · 提示', answer);
     guiding = false;
     send.disabled = false;
-    if (guide.open) field.focus();
   }
 });
 $('#sound').addEventListener('click', async () => {
+  closeSysMenu();
   const button = $('#sound');
   button.disabled = true;
   try {
@@ -4512,7 +5133,7 @@ $('#sound').addEventListener('click', async () => {
     soundOn = !soundOn;
     audio.setMuted(!soundOn);
     button.setAttribute('aria-pressed', soundOn);
-    button.textContent = soundOn ? '關閉聲音' : '開啟聲音';
+    button.textContent = soundOn ? '🔇 關閉聲音' : '🔊 開啟聲音';
     if (soundOn) {
       updateScore();
       duckScore();
@@ -4541,103 +5162,7 @@ arena?.addEventListener('click', () => {
   if (['stills', 'sprite', 'tear'].includes(document.body.dataset.intro)) advanceMonsterIntro();
 });
 
-document.addEventListener('keydown', (event) => {
-  if (guide.open || manuscript.open || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (transformSplash && !transformSplash.hidden) {
-    if (['Enter', 'Space', 'Escape'].includes(event.code)) {
-      event.preventDefault();
-      finishTransformSplash();
-    }
-    return;
-  }
-  if (document.body.dataset.intro) {
-    if (['Enter', 'Space', 'Escape'].includes(event.code)) {
-      event.preventDefault();
-      advanceMonsterIntro();
-    }
-    return;
-  }
-  if (game.dataset.speaker) {
-    if (['Enter', 'Space', 'Escape'].includes(event.code)) {
-      event.preventDefault();
-      dismissSpeaker();
-    }
-    return;
-  }
-  if (event.target.closest('input, textarea, select')) return;
-  const phase = document.body.dataset.screen;
-  if (event.target.closest('button') && !(phase === 'fight' && event.target.closest('.combat-controls'))) return;
-  if (event.code === 'Space' && phase === 'scan') {
-    event.preventDefault();
-    capture();
-  } else if (phase === 'showcase' && ['Enter', 'Space'].includes(event.code)) {
-    event.preventDefault();
-    confirmShowcase();
-  } else if (event.code === 'Enter' && ['equipped', 'result', 'reforge'].includes(phase)) {
-    event.preventDefault();
-    if (tutorialPhase === 'manuscript-open') openManuscript();
-    else startFight();
-  } else if (phase === 'story' && ['Enter', 'Space', 'ArrowRight', 'ArrowLeft'].includes(event.code)) {
-    event.preventDefault();
-    if (event.code === 'ArrowLeft') prevPrologueLine();
-    else advancePrologue();
-  } else if (phase === 'chapter-clear' && ['Enter', 'ArrowRight'].includes(event.code)) {
-    event.preventDefault();
-    enterFinalStage();
-  } else if (phase === 'redemption' && ['Enter', 'ArrowRight'].includes(event.code)) {
-    event.preventDefault();
-    if (redemptionBeat === 'signature') approachContract();
-    else if (redemptionBeat === 'return') returnOriginal();
-    else if (redemptionBeat === 'invite') tearContract();
-    else showEnding();
-  } else if (phase === 'corridor') {
-    if (['KeyW', 'ArrowUp', 'Space'].includes(event.code)) {
-      event.preventDefault();
-      holdWalk = true;
-      stepCorridor();
-    }
-  } else if (phase === 'fight' && battle) {
-    if (tutorialPhase === 'dual-logic' && ['Enter', 'Space'].includes(event.code)) {
-      event.preventDefault();
-      advanceOnboardingFromLogic();
-      return;
-    }
-    if (newSpellDrill && event.code === 'Enter') {
-      event.preventDefault();
-      finishNewSpellDrill(true);
-      return;
-    }
-    const spell = unlockedSpells.find((element) => ['Digit', 'Numpad'].some((prefix) => event.code === prefix + spellGestures[element].key));
-    if (spell) {
-      event.preventDefault();
-      holdInput = { guard: holdInput.guard, [spell]: true };
-      syncCombatHud();
-    } else if (['KeyS', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
-      event.preventDefault();
-      holdInput.guard = true;
-      syncCombatHud();
-    } else if (event.code === 'Space') {
-      event.preventDefault();
-      if (newSpellDrill && newSpellDrill.charge >= 0.65) finishNewSpellDrill(false);
-      else castChargedSpell();
-    } else if (event.code === 'KeyF') {
-      event.preventDefault();
-      triggerConsumable();
-    } else if (dodgePhases.includes(battle.phase) && ['KeyQ', 'KeyE'].includes(event.code)) {
-      event.preventDefault();
-      strike(event.code === 'KeyQ' ? 'left' : 'right');
-    }
-  }
-});
-
-document.addEventListener('keyup', (event) => {
-  const spell = unlockedSpells.find((element) => ['Digit', 'Numpad'].some((prefix) => event.code === prefix + spellGestures[element].key));
-  if (spell) holdInput[spell] = false;
-  else if (['KeyS', 'ShiftLeft', 'ShiftRight'].includes(event.code)) holdInput.guard = false;
-  else if (['KeyW', 'ArrowUp', 'Space'].includes(event.code)) holdWalk = false;
-  else return;
-  syncCombatHud();
-});
+// Gameplay keyboard shortcuts intentionally removed per Issue #6 (gesture-first + pointer menu fallback).
 
 document.addEventListener('visibilitychange', () => {
   embraceStartedAt = undefined;
