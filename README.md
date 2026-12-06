@@ -4,7 +4,7 @@
 
 ## 試玩
 
-使用 Node.js 22 以上版本。在專案目錄執行 `npm ci` 和 `npm run dev`，再開啟終端機顯示的本機網址。預設是 [localhost:4173](http://localhost:4173)。
+使用 Node.js 22 以上版本。在專案目錄執行 `npm ci` 和 `npm run dev`（或用 pnpm：`pnpm install`、`pnpm dev`），再開啟終端機顯示的本機網址。預設是 [localhost:4173](http://localhost:4173)。
 
 - 序章按「開鏡與音效」啟用攝影機。右揮掌翻到下一幕，左揮回上一幕。長廊要揮掌邁步，也可按住 `W`。3D 長廊在無法啟用 WebGL 時會改用插畫。
 - 將實物放進金框並停穩即可掃描。也可上傳照片。沒有相機或 Gemini 時，可用離線示範物品從序章玩到終戰。
@@ -24,3 +24,27 @@
 遊戲載入 `public/assets/scene-frames/` 的 WebP 首尾幀，以淡入淡出呈現。供影片模型使用的 1280 × 720 PNG 位於本機 `magical-girl-art/kyubey/video-keyframes/`，包含變身、四個主關怪物的登場、契約門、Q 比登場和撕開契約。怪物先以全身與稱號亮相，登場過場結束後才開口。
 
 `public/audio/` 收錄四首循環配樂與十三個音效。對話和閱讀時配樂會降低音量，學籍室的抓擊會以左右聲道提示方向。
+
+## 部署（Docker Compose + Cloudflare Tunnel）
+
+正式站由兩個容器組成：`app` 就是本目錄的 `server.js`，`tunnel` 是 `cloudflared`。`cloudflared` 只用對外連線建立隧道，機器不需要開任何 inbound port，Cloudflare 負責 HTTPS。
+
+1. Cloudflare Zero Trust → Networks → Tunnels 建立一條 tunnel，複製 token 填進 `.env` 的 `CLOUDFLARE_TUNNEL_KEY=`。`GEMINI_API_KEY` 一併填好（容器不會讀 `.env` 以外的檔案）。
+2. 在 tunnel 的 Public Hostname 新增網域，Service 選 `HTTP`、URL 填 `app:4173`。
+3. 執行 `docker compose up -d --build`，再看 `docker compose logs -f tunnel` 確認連線成功。日後改版同樣用這個指令重建。
+
+```
+docker compose up -d --build     # 建置並啟動
+curl -s https://<你的網域>/api/status   # {"vision":true,...}
+docker compose down              # 停掉，不影響 pnpm dev
+```
+
+注意事項：
+
+- 相機需要 secure context，所以一定要走 `https://`。用手機連 `http://192.168.x.x:4173` 拿不到鏡頭權限，只有 `localhost` 例外。
+- `app` 容器只拿到 `GEMINI_API_KEY` 與 `GEMINI_MODEL`；tunnel token 只給 `cloudflared`。`.env` 不會被打包進 image（見 `.dockerignore`）。
+- 靜態檔目前沒有版本雜湊，Cloudflare 會快取 `.js`、`.css`、`.webp`、`.mp4`。只改前端後若看到舊檔，到 Cloudflare 後台 Purge cache。
+- `/api/*` 會比對 `Origin` 與 `Host`（`server.js` 的 `readJson`）。若 tunnel 改寫了 Host，或反代沒保留它，每個 API 都會回 403「請從遊戲頁面送出資料。」。
+- `docker compose up --build` 與 `pnpm dev` 互不干擾：前者跑 `0.0.0.0:4173` 的容器，後者跑 `127.0.0.1` 與 `::1` 的本機行程。
+- `docker compose logs -f tunnel` 出現 `Registered tunnel connection` 才代表隧道通了。若看到 `Allow outbound QUIC traffic on port 7844`，代表該網路封了 UDP 7844，cloudflared 會自動退回 http2；連線一直重試時可在 `compose.yaml` 的 command 加上 `--protocol http2`。
+- `magical-girl-art/` 與 `video-keyframes/` 是產圖工作區，不進 image，也不對外提供。

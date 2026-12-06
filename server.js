@@ -496,13 +496,16 @@ async function handleRequest(req, res) {
   }
 }
 
-const local4 = createServer(handleRequest);
-local4.listen(port, '127.0.0.1', () => {
-  const actualPort = local4.address().port;
-  const local6 = createServer(handleRequest);
-  local6.on('error', (error) => {
-    console.warn(`IPv6 loopback unavailable (${error.code}) · use http://127.0.0.1:${actualPort}`);
-  });
-  local6.listen(actualPort, '::1');
-  console.log(`Local: http://localhost:${actualPort} · Gemini ${apiKey ? 'configured' : 'offline'}`);
+const host = process.env.HOST || '127.0.0.1';
+const server = createServer(handleRequest);
+server.listen(port, host, () => {
+  const actualPort = server.address().port;
+  if (host === '127.0.0.1' || host === 'localhost') {
+    const local6 = createServer(handleRequest);
+    local6.on('error', (error) => {
+      console.warn(`IPv6 loopback unavailable (${error.code}) · use http://127.0.0.1:${actualPort}`);
+    });
+    local6.listen(actualPort, '::1');
+  }
+  console.log(`Local: http://${host}:${actualPort} · Gemini ${apiKey ? 'configured' : 'offline'}`);
 });
