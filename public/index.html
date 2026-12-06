@@ -36,7 +36,7 @@
           <div class="boss-seals" id="boss-seals" role="img" aria-label="七點五十九分魔女剩餘一層封印"><i></i><i hidden></i></div>
         </div>
       </div>
-      <div id="arena-stills" class="cinematic-stills arena-stills" aria-hidden="true" hidden><img alt=""><img alt=""><video class="still-video" muted playsinline preload="auto" hidden></video></div>
+      <div id="arena-stills" class="cinematic-stills arena-stills" aria-hidden="true" hidden><img alt=""><img alt=""><video class="still-video" muted playsinline preload="none" hidden></video></div>
       <div id="mirror-world" class="mirror-world" aria-hidden="true">
         <div class="mirror-world-room"><canvas id="mirror-world-3d"></canvas></div>
         <div class="mirror-world-glass"><img id="mirror-world-echo" src="/assets/mirror-relic.webp" alt=""></div>
@@ -93,7 +93,7 @@
 
     <section id="transform-splash" class="transform-splash" aria-live="polite" aria-atomic="true" hidden>
       <div id="transform-stills" class="cinematic-stills" aria-hidden="true">
-        <img alt=""><img alt=""><video class="still-video" muted playsinline preload="auto" hidden></video>
+        <img alt=""><img alt=""><video class="still-video" muted playsinline preload="none" hidden></video>
       </div>
       <div class="transform-banner">
         <p class="transform-kicker">臨時契約強制作動 · 全身變身</p>
@@ -125,17 +125,107 @@
           <p class="laptop-popup-copy">已偵測到早八焦慮波動。我們將隨機挑選你身邊的日常雜物配發為魔杖。</p>
           <p class="laptop-popup-fineprint">※ 按下右上角 × 關閉視窗，即視同「太緊張了同意立刻派員」。</p>
         </div>
-        <div id="story-stills" class="cinematic-stills" aria-hidden="true" hidden><img alt=""><img alt=""><video class="still-video" muted playsinline preload="auto" hidden></video></div>
+        <div id="story-stills" class="cinematic-stills" aria-hidden="true" hidden><img alt=""><img alt=""><video class="still-video" muted playsinline preload="none" hidden></video></div>
         <span class="true-reflection" aria-hidden="true"></span>
       </div>
     </figure>
     <section id="title-cover" class="title-cover" aria-labelledby="title-hero">
-      <div class="title-crest" aria-hidden="true">✧</div>
-      <p class="title-eyebrow">00:01 · 早八前緊急簽約警報</p>
-      <h2 id="title-hero" class="title-hero">臨時魔法少女</h2>
-      <p class="title-sub">請用你的日常雜物變身！</p>
-      <p class="title-hook">趕報告時手殘關掉奇怪彈窗，醒來卻被宇宙客服強制派班。<br>舉起手邊任何一樣雜物對準鏡頭，趕在早八點名前撤回契約。</p>
+      <div class="title-header">
+        <div class="title-crest" aria-hidden="true">✧</div>
+        <p class="title-eyebrow">00:01 · 早八前緊急簽約警報</p>
+        <h2 id="title-hero" class="title-hero">臨時魔法少女</h2>
+        <p class="title-sub">請用你的日常雜物變身！</p>
+      </div>
+
+      <div id="title-calibration" class="title-calibration">
+        <p class="title-hook">本遊戲全程以雙手手勢與鏡頭掃描遊玩。請先完成鏡頭與手勢校準再開始。</p>
+        <ol class="calib-steps" aria-label="鏡頭校準步驟">
+          <li id="calib-step-cam" data-done="false"><span>1</span>開啟攝影機</li>
+          <li id="calib-step-model" data-done="false"><span>2</span>載入手勢辨識模型</li>
+          <li id="calib-step-ok" data-done="false"><span>3</span>對鏡頭比一次單手 OK（👌）</li>
+        </ol>
+        <div id="calib-ok-visual" class="calib-ok-visual" hidden>
+          <img src="/assets/hand-right-pinch.webp" alt="單手 OK 手勢示範">
+          <div>
+            <strong>請比出「單手 OK（👌）」完成校準</strong>
+            <p id="calib-status" role="status">將任一手的拇指與食指尖輕碰在一起（之後也作為「下一步／確認」手勢）</p>
+          </div>
+        </div>
+        <div class="calib-actions">
+          <button id="btn-calibrate-camera" class="action primary" type="button">開啟鏡頭與音效</button>
+        </div>
+        <p id="calib-error" class="calib-error" role="alert" hidden></p>
+      </div>
+
+      <div id="title-menu" class="title-menu" hidden>
+        <p class="gesture-menu-guide">手勢選擇：<strong>左手比對應手勢</strong>高亮項目 ＋ <strong>右手張開五指維持 1.5 秒</strong>確認（亦可直接點擊）</p>
+        <div class="title-cards-row">
+          <button id="btn-title-new" class="save-card new-game-card" type="button" data-menu-scope="title" data-menu-pose="thumb" data-action="title-new">
+            <span class="gesture-badge"><img src="/assets/hand-left-thumb.webp" alt="">左手 👍</span>
+            <strong class="save-card-title">新遊戲</strong>
+            <span class="save-card-meta">從凌晨 00:01 的錄取通知開始</span>
+            <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
+          </button>
+          <div id="title-save-grid" class="title-save-grid"></div>
+        </div>
+      </div>
     </section>
+
+    <section id="vn-stage" class="vn-stage" aria-live="polite" hidden>
+      <img id="vn-portrait" class="vn-portrait" src="/assets/kyubey-calm.webp" alt="Q 比" hidden>
+      <div id="vn-box" class="vn-box" data-kind="narration" role="button" tabindex="0" aria-label="點擊或比單手 OK 繼續對話">
+        <div class="vn-meta">
+          <span id="vn-chapter-title" class="vn-chapter-title"></span>
+          <span id="vn-progress" class="vn-progress"></span>
+          <div class="vn-tools">
+            <button id="vn-prev" class="quiet vn-tool-btn" type="button">上一句</button>
+            <button id="vn-skip" class="quiet vn-tool-btn" type="button">跳過序幕</button>
+          </div>
+        </div>
+        <div id="vn-speaker" class="vn-speaker" hidden></div>
+        <p id="vn-text" class="vn-text"></p>
+        <div id="vn-next-cue" class="vn-next-cue">
+          <img class="vn-ok-icon" src="/assets/hand-right-pinch.webp" alt="" aria-hidden="true">
+          <span id="vn-next-label">👌 比單手 OK 進入下一句（或點擊／空白鍵）</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="item-showcase" class="item-showcase" aria-labelledby="showcase-title" hidden>
+      <div class="showcase-card">
+        <p class="showcase-eyebrow">臨時魔杖登記預覽</p>
+        <div class="showcase-layout">
+          <div class="showcase-visual">
+            <img id="showcase-photo" alt="掃描完成的日常實物">
+            <span id="showcase-cutout-badge" class="showcase-cutout-badge" hidden>去背處理中…</span>
+          </div>
+          <div class="showcase-info">
+            <p id="showcase-name" class="showcase-name"></p>
+            <h2 id="showcase-title" class="showcase-title"></h2>
+            <p id="showcase-effect" class="showcase-effect"></p>
+            <p id="showcase-desc" class="showcase-desc"></p>
+            <p id="showcase-comment" class="showcase-comment"></p>
+          </div>
+        </div>
+        <div class="showcase-actions">
+          <button id="btn-showcase-confirm" class="action primary" type="button">👌 比單手 OK 確認繼續</button>
+          <button id="btn-showcase-retake" class="action" type="button">不滿意，重拍一件</button>
+        </div>
+      </div>
+    </section>
+
+    <aside id="tutorial-banner" class="tutorial-banner" aria-live="polite" hidden>
+      <div class="tutorial-banner-head">
+        <span id="tutorial-step-badge" class="tutorial-step-badge">前導教學</span>
+        <strong id="tutorial-step-title" class="tutorial-step-title"></strong>
+        <span id="tutorial-step-skip" class="tutorial-step-skip" hidden>👌 單手 OK 可跳過確認</span>
+      </div>
+      <p id="tutorial-step-desc" class="tutorial-step-desc"></p>
+      <div id="tutorial-step-progress" class="tutorial-step-progress">
+        <div class="tutorial-progress-track"><div id="tutorial-progress-fill" class="tutorial-progress-fill"></div></div>
+        <span id="tutorial-progress-label" class="tutorial-progress-label"></span>
+      </div>
+    </aside>
     <div id="hand-reflection" class="hand-reflection" aria-hidden="true" hidden>
       <img id="reflection-left" src="/assets/casting-hand.webp" alt="">
       <img id="reflection-right" src="/assets/holding-hand.webp" alt="">
@@ -286,7 +376,6 @@
       </div>
       <div class="combat-utility">
         <button class="quiet" id="use-consumable" type="button">使用實物 (2)</button>
-        <button class="quiet" id="hand-mode" aria-pressed="false">雙手蓄力</button>
         <button class="quiet" id="retreat">撤回</button>
       </div>
     </footer>
@@ -303,20 +392,60 @@
           <p id="manuscript-rule"></p>
           <ul id="manuscript-spells"></ul>
           <div class="manuscript-actions">
-            <p><img src="/assets/hand-right-open.webp" alt="">右手張掌施放</p>
-            <p><img src="/assets/hand-right-fist.webp" alt="">握拳防禦</p>
-            <p><img class="mirrored-pose" src="/assets/hand-left-pinch.webp" alt="">捏合使用實物 · 單手蓄力後捏合施放</p>
+            <p><img src="/assets/hand-left-fist.webp" alt="">左手握拳防禦</p>
+            <p><img src="/assets/hand-right-open.webp" alt="">右手張掌施放（握拳待機）</p>
+            <p><img src="/assets/hand-right-pinch.webp" alt="">右手比 OK（👌）使用實物</p>
+          </div>
+          <div id="manuscript-options" class="manuscript-options">
+            <div class="manuscript-opt-head">
+              <strong>選項</strong>
+              <span id="manuscript-opt-hint">左手比 1／2／3 選取 ＋ 右手張掌 1.5 秒確認</span>
+            </div>
+            <p id="manuscript-toast" class="manuscript-toast" role="status" hidden></p>
+            <div id="manuscript-opt-main" class="manuscript-opt-grid">
+              <button class="opt-btn" type="button" data-menu-scope="manuscript-main" data-menu-pose="point" data-opt-action="save">
+                <span class="gesture-badge"><img src="/assets/hand-left-point.webp" alt="">左手 1</span>
+                <strong>儲存</strong>
+                <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
+              </button>
+              <button class="opt-btn" type="button" data-menu-scope="manuscript-main" data-menu-pose="victory" data-opt-action="load">
+                <span class="gesture-badge"><img src="/assets/hand-left-victory.webp" alt="">左手 2</span>
+                <strong>載入</strong>
+                <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
+              </button>
+              <button class="opt-btn" type="button" data-menu-scope="manuscript-main" data-menu-pose="three" data-opt-action="title">
+                <span class="gesture-badge"><img src="/assets/hand-left-three.webp" alt="">左手 3</span>
+                <strong>回到標題</strong>
+                <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
+              </button>
+            </div>
+            <div id="manuscript-slot-panel" class="manuscript-slot-panel" hidden>
+              <div class="manuscript-slot-bar">
+                <strong id="manuscript-slot-heading">選擇儲存槽位</strong>
+                <button id="manuscript-slot-back" class="quiet" type="button" data-menu-scope="manuscript-slots" data-menu-pose="fist">✊ 返回選項</button>
+              </div>
+              <div id="manuscript-slot-list" class="manuscript-slot-list"></div>
+              <p class="manuscript-slot-note">※ 自動檔僅限於標題畫面選擇載入</p>
+            </div>
           </div>
         </div>
         <div class="manuscript-dismiss">
           <div class="manuscript-pinch" aria-hidden="true">
             <img id="manuscript-pinch-left" src="/assets/hand-left-pinch.webp" alt="">
             <span class="manuscript-pinch-plus">+</span>
-            <img id="manuscript-pinch-right" class="mirrored-pose" src="/assets/hand-left-pinch.webp" alt="">
+            <img id="manuscript-pinch-right" src="/assets/hand-right-pinch.webp" alt="">
           </div>
-          <button id="manuscript-close" class="action" type="button" autofocus>單手捏合收起</button>
+          <button id="manuscript-close" class="action" type="button" autofocus>雙手 OK 收起</button>
         </div>
       </section>
+    </dialog>
+    <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
+      <h2 id="confirm-title">請確認</h2>
+      <p id="confirm-message"></p>
+      <form method="dialog" class="confirm-actions">
+        <button class="action" value="cancel" autofocus>取消</button>
+        <button id="confirm-ok-btn" class="action primary" value="confirm">確認</button>
+      </form>
     </dialog>
     <dialog class="guide" id="guide" aria-labelledby="guide-title">
       <div class="guide-heading">

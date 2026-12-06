@@ -158,14 +158,19 @@ export class GestureReader {
 export async function loadHandTracker() {
   const { FilesetResolver, HandLandmarker } = await import('/mediapipe/vision_bundle.mjs');
   const files = await FilesetResolver.forVisionTasks('/mediapipe/wasm');
-  return HandLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: '/assets/hand-landmarker.task', delegate: 'CPU' },
+  const create = (delegate) => HandLandmarker.createFromOptions(files, {
+    baseOptions: { modelAssetPath: '/assets/hand-landmarker.task', delegate },
     runningMode: 'VIDEO',
     numHands: 2,
     minHandDetectionConfidence: .46,
     minHandPresenceConfidence: .46,
     minTrackingConfidence: .46,
   });
+  try {
+    return await create('GPU');
+  } catch {
+    return await create('CPU');
+  }
 }
 
 export function mirrorPoint(video, point) {
