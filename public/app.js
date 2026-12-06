@@ -230,9 +230,9 @@ const SOUND_ALIAS = {
   'cast-lightning': 'reflect',
   'interrupt-fire': 'forge',
   'interrupt-lightning': 'reforge',
-  'cast-water': 'veil', 'interrupt-water': 'veil',
-  'cast-stone': 'reflect', 'interrupt-stone': 'forge',
-  'cast-wind': 'evade', 'interrupt-wind': 'evade', resist: 'veil',
+  'cast-water': 'water', 'interrupt-water': 'water',
+  'cast-stone': 'stone', 'interrupt-stone': 'stone',
+  'cast-wind': 'wind', 'interrupt-wind': 'wind', resist: 'veil',
   guard: 'veil',
   staggered: 'veil',
   consumable: 'forge',
@@ -676,7 +676,7 @@ function playBossArrival(config, token) {
       document.body.dataset.intro = 'tear';
       bossIntroPending = { phase: 'tear', token, config };
       mirrorTear.hidden = false;
-      playSound('strike', .74);
+      playSound('glass', .78);
       bossIntroTimer = setTimeout(() => {
         mirrorTear.hidden = true;
         showBossShowcase(config, token);
@@ -688,6 +688,9 @@ function playBossArrival(config, token) {
   document.body.dataset.intro = 'stills';
   arenaIntroLock = true;
   bossIntroPending = { phase: 'stills', token, config };
+  if (config.frames === 'tutorialIntro') playSound('papers', .68);
+  else if (config.frames === 'mirrorShatter') playSound('glass', .76);
+  else if (config.frames === 'kyubeyAwake') playSound('doll-snap', .74);
   playStills(arenaStills, config.frames, openShowcase);
 }
 
@@ -1084,6 +1087,7 @@ function syncCombatHud() {
   applyHandVisuals();
 
   if (!active) {
+    audio.updateChargeHum(false);
     battleEffects.setChargeState({
       element: 'none',
       charge: 0,
@@ -1114,6 +1118,7 @@ function syncCombatHud() {
   }
 
   const { chargeElement, charge, interruptReady, guarding, shieldMs, bossChargeProgress, consumable, itemUses, phase, playerHp, bossHp } = battle;
+  audio.updateChargeHum(charge > 0.03 && !guarding && !game.dataset.speaker && !arenaIntroLock && transformSplash?.hidden !== false, chargeElement, charge, interruptReady);
   battleEffects.setChargeState({
     element: chargeElement,
     charge,
@@ -1579,7 +1584,7 @@ function tearContract() {
   embraceHint.dataset.tracking = 'open';
   $('#embrace-instruction').textContent = '契約從中間裂開了';
   updateHandReflection(trackedHands);
-  playSound('forge', .42);
+  playSound('rip', .78);
 }
 
 function approachContract() {
@@ -2115,7 +2120,7 @@ function startFight() {
   $('#enemy-name').textContent = reflected ? chapter.secondName : chapter.enemy;
   $('#enemy-epithet').textContent = reflected ? '大頭貼認證通過' : chapter.epithet || '';
   $('.monster').dataset.reflected = String(reflected);
-  setMonsterOrigin(reflected ? [.51, .19] : chapter.origin);
+  setMonsterOrigin(reflected ? [.50, .35] : chapter.origin);
   if (reflected) triggerMonsterEmerge();
   const { resonant, personal, mirrorReflector } = battle.bonuses;
   arena.dataset.weakness = resonant ? 'resonant' : personal ? 'personal' : mirrorReflector ? 'mirror' : '';
@@ -2493,7 +2498,8 @@ function renderFinalAct(withEntrance = false) {
   label.hidden = false;
   const speak = () => {
     updateHandReflection(trackedHands);
-    if (battle.actIndex === 0) playVoice('kyubey-boss');
+    const actVoices = ['kyubey-boss', 'kyubey-act2', 'kyubey-act3'];
+    if (actVoices[battle.actIndex]) playVoice(actVoices[battle.actIndex]);
     showMonsterSpeech({ text: act.line, tone: 'revealing' });
   };
   if (withEntrance) {
@@ -2584,6 +2590,7 @@ function beginMonsterFarewell() {
   };
   if (chapter.lastWords) {
     if (finalActive) playVoice('kyubey-lastwords');
+    else if (VOICE_MAP[`${chapter.id}-last`]) playVoice(`${chapter.id}-last`);
     showMonsterSpeech({ text: chapter.lastWords, tone: 'farewell', onDismiss: depart });
   } else depart();
 }
@@ -3643,6 +3650,7 @@ document.addEventListener('visibilitychange', () => {
   holdInput = {};
   holdWalk = false;
   pointerHold = null;
+  audio.updateChargeHum(false);
   scan.stableSince = 0;
   gestureReader.tracks.clear();
   pointLock.update(null, 0);

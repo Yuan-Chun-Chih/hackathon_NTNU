@@ -1565,7 +1565,7 @@ body[data-screen="redemption"] .manuscript-tab { top: auto; bottom: max(22px, en
   filter: drop-shadow(0 0 46px #89e4f565); animation: mirror-eye-through 1.25s ease-out both;
 }
 .mirror-tear-panel {
-  position: absolute; z-index: 1; inset: -1%; background: linear-gradient(0deg, #13202b81, #0d121451), url('/assets/observatory.webp') center / cover;
+  position: absolute; z-index: 1; inset: -1%; background: linear-gradient(0deg, #13202b81, #0d121451), url('/assets/arena-mirror-clubroom.webp') center / cover;
   animation: tear-left 1.25s cubic-bezier(.5,.03,.25,1) both;
   clip-path: polygon(0 0, 53% 0, 46% 19%, 54% 30%, 44% 54%, 51% 67%, 41% 84%, 49% 100%, 0 100%);
 }
