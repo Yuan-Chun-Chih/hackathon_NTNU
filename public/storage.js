@@ -3,10 +3,10 @@ export const MANUAL_SLOTS = ['slot-1', 'slot-2', 'slot-3'];
 export const ALL_SLOTS = [AUTO_SLOT, ...MANUAL_SLOTS];
 
 export const SLOT_META = {
-  auto: { label: '自動檔', pose: 'open', badge: '左手 🖐️', icon: '/assets/casting-hand.webp', autoOnly: true },
-  'slot-1': { label: '存檔 1', pose: 'point', badge: '左手 1', icon: '/assets/hand-left-point.webp', autoOnly: false },
-  'slot-2': { label: '存檔 2', pose: 'victory', badge: '左手 2', icon: '/assets/hand-left-victory.webp', autoOnly: false },
-  'slot-3': { label: '存檔 3', pose: 'three', badge: '左手 3', icon: '/assets/hand-left-three.webp', autoOnly: false },
+  auto: { label: '自動檔', pose: 'open', badge: '左 🖐️', icon: '/assets/casting-hand.webp', autoOnly: true },
+  'slot-1': { label: '存檔 1', pose: 'point', badge: '左 ☝️', icon: '/assets/hand-left-point.webp', autoOnly: false },
+  'slot-2': { label: '存檔 2', pose: 'victory', badge: '左 ✌️', icon: '/assets/hand-left-victory.webp', autoOnly: false },
+  'slot-3': { label: '存檔 3', pose: 'three', badge: '左 🤟', icon: '/assets/hand-left-three.webp', autoOnly: false },
 };
 
 const STORAGE_PREFIX = 'mg.save.v1.';

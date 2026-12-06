@@ -348,6 +348,108 @@ export class AbyssalAudioEngine {
     return true;
   }
 
+  playGestureSfx(kind, { progress = 0, pan = 0 } = {}) {
+    if (this.muted || !this.ctx || !this.sfxBus) return;
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
+      return;
+    }
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const connectOut = (node) => {
+      if (pan && ctx.createStereoPanner) {
+        const panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
+        node.connect(panner);
+        panner.connect(this.sfxBus);
+        return panner;
+      }
+      node.connect(this.sfxBus);
+      return node;
+    };
+
+    const tone = (freqStart, freqEnd, dur, type = 'sine', vol = 0.16, delay = 0) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now + delay);
+      if (freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + delay + dur);
+      }
+      gain.gain.setValueAtTime(0.0001, now + delay);
+      gain.gain.linearRampToValueAtTime(vol, now + delay + Math.min(0.018, dur * 0.3));
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+      osc.connect(gain);
+      connectOut(gain);
+      osc.start(now + delay);
+      osc.stop(now + delay + dur + 0.02);
+    };
+
+    switch (kind) {
+      case 'select': // Menu highlight switch
+        tone(540, 680, 0.065, 'triangle', 0.11);
+        break;
+      case 'hold-tick': { // Progressive pulse while holding 1.5s confirm/back
+        const p = Math.max(0, Math.min(1, progress));
+        tone(340 + p * 440, 380 + p * 480, 0.055, 'sine', 0.075);
+        break;
+      }
+      case 'ok': // Crisp magical chime for 👌 confirm / next
+        tone(660, 880, 0.11, 'sine', 0.15, 0);
+        tone(990, 1320, 0.16, 'triangle', 0.12, 0.055);
+        break;
+      case 'back': // Warm low descending tone for ✊ back / cancel
+        tone(380, 210, 0.14, 'triangle', 0.16, 0);
+        tone(220, 155, 0.12, 'sine', 0.10, 0.05);
+        break;
+      case 'book-open': // Manuscript unroll shimmer
+        tone(392, 523, 0.11, 'triangle', 0.12, 0);
+        tone(523, 784, 0.16, 'sine', 0.12, 0.06);
+        break;
+      case 'book-close': // Manuscript fold back
+        tone(659, 440, 0.11, 'triangle', 0.12, 0);
+        tone(440, 330, 0.14, 'sine', 0.10, 0.05);
+        break;
+      case 'charge-fire':
+        tone(220, 330, 0.13, 'sawtooth', 0.08);
+        break;
+      case 'charge-lightning':
+        tone(680, 1180, 0.09, 'square', 0.06);
+        break;
+      case 'charge-water':
+        tone(340, 510, 0.14, 'sine', 0.10);
+        break;
+      case 'charge-stone':
+        tone(175, 130, 0.15, 'triangle', 0.14);
+        break;
+      case 'charge-wind':
+        tone(520, 860, 0.08, 'sine', 0.10);
+        break;
+      case 'charge-ready': // Ping when reaching interrupt threshold
+        tone(880, 1318, 0.12, 'sine', 0.14, 0);
+        tone(1318, 1760, 0.15, 'triangle', 0.09, 0.05);
+        break;
+      case 'guard-raise': // Left fist shield engage
+        tone(260, 420, 0.09, 'triangle', 0.13);
+        break;
+      case 'aim-start': // Lightning directional lock mode entered
+        tone(740, 1110, 0.12, 'sine', 0.13, 0);
+        tone(1110, 1480, 0.14, 'triangle', 0.11, 0.045);
+        break;
+      case 'aim-lock': // Aiming lane hovered
+        tone(960, 1080, 0.05, 'sine', 0.09);
+        break;
+      case 'phase2': // Boss Phase 2 dramatic alarm
+        tone(190, 140, 0.32, 'sawtooth', 0.14, 0);
+        tone(285, 210, 0.36, 'triangle', 0.14, 0.09);
+        break;
+      default:
+        tone(520, 620, 0.06, 'sine', 0.09);
+        break;
+    }
+  }
+
   getStereoLevels() {
     if (!this.analyserL || !this.analyserR) return { left: 0, right: 0 };
     const bufL = new Float32Array(this.analyserL.fftSize);
