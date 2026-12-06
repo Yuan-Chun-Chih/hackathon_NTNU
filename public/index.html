@@ -50,9 +50,9 @@
 
       <!-- Directional targeting lanes for Lightning aim & boss lane shifts -->
       <div id="lightning-lanes" class="lightning-lanes" aria-hidden="true" hidden>
-        <button type="button" class="lane-beacon" data-lane="left"><span>👈 左側</span><b class="lane-weak-tag" hidden>弱點本體</b></button>
-        <button type="button" class="lane-beacon" data-lane="center"><span>☝️ 中央</span><b class="lane-weak-tag" hidden>弱點本體</b></button>
-        <button type="button" class="lane-beacon" data-lane="right"><span>👉 右側</span><b class="lane-weak-tag" hidden>弱點本體</b></button>
+        <button type="button" class="lane-beacon" data-lane="left"><span><img class="gesture-sticker" src="/assets/hand-right-point.webp" alt="右手向左指"> 左側</span><b class="lane-weak-tag" hidden>弱點本體</b></button>
+        <button type="button" class="lane-beacon" data-lane="center"><span><img class="gesture-sticker" src="/assets/hand-left-point.webp" data-flip="true" alt="右手食指向上"> 中央</span><b class="lane-weak-tag" hidden>弱點本體</b></button>
+        <button type="button" class="lane-beacon" data-lane="right"><span><img class="gesture-sticker" src="/assets/hand-right-point.webp" data-flip="true" alt="右手向右指"> 右側</span><b class="lane-weak-tag" hidden>弱點本體</b></button>
       </div>
 
       <div id="arena-stills" class="cinematic-stills arena-stills" aria-hidden="true" hidden><img alt=""><img alt=""><video class="still-video" muted playsinline preload="none" hidden></video></div>
@@ -98,7 +98,7 @@
         <div class="boss-intro-rule" aria-hidden="true"></div>
         <p id="boss-intro-epithet" class="boss-intro-epithet"></p>
       </div>
-      <span class="boss-intro-skip">👌 略過</span>
+      <span class="boss-intro-skip"><img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> 略過</span>
     </section>
 
     <section id="transform-splash" class="transform-splash" aria-live="polite" aria-atomic="true" hidden>
@@ -110,7 +110,7 @@
         <h2 id="transform-title">正在強制變身為臨時魔法少女……</h2>
         <p id="transform-sub" class="transform-sub"></p>
       </div>
-      <span class="boss-intro-skip">👌 略過</span>
+      <span class="boss-intro-skip"><img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> 略過</span>
     </section>
 
     <!-- Dimming lock veil during Kyubey item appraisal -->
@@ -165,13 +165,13 @@
         <ol class="calib-steps" aria-label="鏡頭校準步驟">
           <li id="calib-step-cam" data-done="false"><span>1</span>開啟攝影機</li>
           <li id="calib-step-model" data-done="false"><span>2</span>載入手勢辨識模型</li>
-          <li id="calib-step-ok" data-done="false"><span>3</span>對鏡頭比 👌</li>
+          <li id="calib-step-ok" data-done="false"><span>3</span>對鏡頭比 <img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"></li>
         </ol>
         <div id="calib-ok-visual" class="calib-ok-visual" hidden>
-          <img src="/assets/hand-right-pinch.webp" alt="👌 手勢示範">
+          <img src="/assets/hand-right-pinch.webp" alt="右手 OK 手勢示範">
           <div>
-            <strong>請比出 👌 完成校準</strong>
-            <p id="calib-status" role="status">👌 ＝ 確認／前進 ｜ ✊ ＝ 返回／上一句</p>
+            <strong>請比出 <img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> 完成校準</strong>
+            <p id="calib-status" role="status"><img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> ＝ 確認／前進 ｜ <img class="gesture-sticker" src="/assets/hand-right-fist.webp" alt="右手握拳"> ＝ 返回／上一句</p>
           </div>
         </div>
         <div class="calib-actions">
@@ -181,10 +181,10 @@
       </div>
 
       <div id="title-menu" class="title-menu" hidden>
-        <p class="gesture-menu-guide"><strong>左手選項目</strong> ＋ <strong>右 🖐️ 維持 1.5s 確認</strong>（亦可直接點擊）</p>
+        <p class="gesture-menu-guide"><strong>左手選項目</strong> ＋ <strong>右 <img class="gesture-sticker" src="/assets/hand-right-open.webp" alt="右手張掌"> 維持 1.5s 確認</strong>（亦可直接點擊）</p>
         <div class="title-cards-row">
           <button id="btn-title-new" class="save-card new-game-card" type="button" data-menu-scope="title" data-menu-pose="thumb" data-action="title-new">
-            <span class="gesture-badge"><img src="/assets/hand-left-thumb.webp" alt="">左 👍</span>
+            <span class="gesture-badge">左<img class="gesture-sticker" src="/assets/hand-left-thumb.webp" alt="左手比讚"></span>
             <strong class="save-card-title">新遊戲</strong>
             <span class="save-card-meta">從凌晨 00:01 的錄取通知開始</span>
             <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
@@ -197,20 +197,20 @@
     <!-- Unified VN Dialogue Stage (Prologue + In-game Kyubey + Pre/Post-Battle Narratives) -->
     <section id="vn-stage" class="vn-stage" aria-live="polite" hidden>
       <img id="vn-portrait" class="vn-portrait" src="/assets/kyubey-calm.webp" alt="角色立繪" hidden>
-      <div id="vn-box" class="vn-box" data-kind="narration" role="button" tabindex="0" aria-label="👌 繼續對話">
+      <div id="vn-box" class="vn-box" data-kind="narration" role="button" tabindex="0" aria-label="比 OK 繼續對話">
         <div class="vn-meta">
           <span id="vn-chapter-title" class="vn-chapter-title"></span>
           <span id="vn-progress" class="vn-progress"></span>
           <div class="vn-tools">
-            <button id="vn-prev" class="quiet vn-tool-btn" type="button">✊ 上一句</button>
+            <button id="vn-prev" class="quiet vn-tool-btn" type="button"><img class="gesture-sticker" src="/assets/hand-right-fist.webp" alt="右手握拳"> 上一句</button>
             <button id="vn-skip" class="quiet vn-tool-btn" type="button">跳過</button>
           </div>
         </div>
         <div id="vn-speaker" class="vn-speaker" hidden></div>
         <p id="vn-text" class="vn-text"></p>
         <div id="vn-next-cue" class="vn-next-cue">
-          <span id="vn-back-cue" class="vn-back-cue">✊ 上一句</span>
-          <span id="vn-next-label">👌 ▸</span>
+          <span id="vn-back-cue" class="vn-back-cue"><img class="gesture-sticker" src="/assets/hand-right-fist.webp" alt="右手握拳"> 上一句</span>
+          <span id="vn-next-label"><img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> ▸</span>
         </div>
       </div>
     </section>
@@ -244,8 +244,8 @@
           </div>
         </div>
         <div class="showcase-actions">
-          <button id="btn-showcase-confirm" class="action primary" type="button">👌 確認繼續</button>
-          <button id="btn-showcase-retake" class="action" type="button">✊ 重拍一件</button>
+          <button id="btn-showcase-confirm" class="action primary" type="button"><img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> 確認繼續</button>
+          <button id="btn-showcase-retake" class="action" type="button"><img class="gesture-sticker" src="/assets/hand-right-fist.webp" alt="右手握拳"> 重拍一件</button>
         </div>
       </div>
     </section>
@@ -254,7 +254,7 @@
       <div class="tutorial-banner-head">
         <span id="tutorial-step-badge" class="tutorial-step-badge">前導教學</span>
         <strong id="tutorial-step-title" class="tutorial-step-title"></strong>
-        <span id="tutorial-step-skip" class="tutorial-step-skip" hidden>👌 跳過</span>
+        <span id="tutorial-step-skip" class="tutorial-step-skip" hidden><img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> 跳過</span>
       </div>
       <p id="tutorial-step-desc" class="tutorial-step-desc"></p>
       <div id="tutorial-step-progress" class="tutorial-step-progress">
@@ -320,13 +320,13 @@
         <div id="skill-strip-weapon" class="skill-strip-weapon" hidden></div>
         <div id="skill-strip-list" class="skill-strip-list"></div>
         <div class="skill-strip-core">
-          <span data-core="guard">左✊ 防禦</span>
-          <span data-core="cast">右🖐️ 施放</span>
-          <span data-core="item" id="skill-strip-item">右👌 實物×2</span>
+          <span data-core="guard">左<img class="gesture-sticker" src="/assets/hand-left-fist.webp" alt="左手握拳"> 防禦</span>
+          <span data-core="cast">右<img class="gesture-sticker" src="/assets/hand-right-open.webp" alt="右手張掌"> 施放</span>
+          <span data-core="item" id="skill-strip-item">右<img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> 實物×2</span>
         </div>
       </aside>
       <div class="top-right-controls">
-        <button id="manuscript-open" class="quiet manuscript-tab" type="button" aria-haspopup="dialog" hidden>📖 變身手冊 👌👌</button>
+        <button id="manuscript-open" class="quiet manuscript-tab" type="button" aria-haspopup="dialog" hidden>📖 變身手冊 <span class="gesture-sticker-pair"><img class="gesture-sticker" src="/assets/hand-left-pinch.webp" alt="左手 OK"><img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"></span></button>
         <button id="sys-menu-trigger" class="quiet sys-menu-trigger" type="button" popovertarget="sys-menu" aria-haspopup="menu" aria-expanded="false" aria-label="系統選單">⚙️</button>
         <div id="sys-menu" class="sys-menu" popover="auto" aria-labelledby="sys-menu-trigger">
           <div class="sys-menu-list" role="menu">
@@ -352,7 +352,7 @@
 
     <aside id="gesture-hint" class="gesture-hint grimoire-card" aria-label="手勢操作指引" hidden>
       <div class="grimoire-head">
-        <span id="gesture-hand-pill" class="gesture-hand-pill">🙌</span>
+        <span id="gesture-hand-pill" class="gesture-hand-pill"><span class="gesture-sticker-pair"><img class="gesture-sticker" src="/assets/casting-hand.webp" alt="左手張掌"><img class="gesture-sticker" src="/assets/hand-right-open.webp" alt="右手張掌"></span></span>
         <span id="gesture-stage-badge" class="gesture-stage-badge">指引</span>
       </div>
       <div class="grimoire-visual">
@@ -410,12 +410,12 @@
     <!-- Bottom-center Unified Battle Vitals Dock (Large Player + Enemy HP together + Charge bar; ZERO combat buttons!) -->
     <section id="battle-vitals-dock" class="battle-vitals-dock" aria-label="戰鬥血量與蓄力" hidden>
       <div class="charge-hud" id="charge-hud">
-        <span id="charge-label" class="charge-label">左✊ 防禦</span>
+        <span id="charge-label" class="charge-label">左<img class="gesture-sticker" src="/assets/hand-left-fist.webp" alt="左手握拳"> 防禦</span>
         <div class="charge-track">
           <div id="charge-bar" class="charge-fill"></div>
           <span id="charge-threshold-mark" class="charge-threshold-mark" aria-hidden="true"></span>
         </div>
-        <span id="charge-item-pill" class="charge-item-pill">右👌 ×2</span>
+        <span id="charge-item-pill" class="charge-item-pill">右<img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> ×2</span>
       </div>
       <div class="vitals-pair">
         <div class="vital-side vital-player">
@@ -458,10 +458,10 @@
             <div id="manuscript-weapon" class="manuscript-weapon" hidden></div>
             <ul id="manuscript-spells"></ul>
             <div class="manuscript-actions">
-              <span>左✊ 防禦</span>
-              <span>右🖐️ 施放</span>
-              <span>右👌 實物共鳴</span>
-              <span>✊ 維持返回</span>
+              <span>左<img class="gesture-sticker" src="/assets/hand-left-fist.webp" alt="左手握拳"> 防禦</span>
+              <span>右<img class="gesture-sticker" src="/assets/hand-right-open.webp" alt="右手張掌"> 施放</span>
+              <span>右<img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> 實物共鳴</span>
+              <span><img class="gesture-sticker" src="/assets/hand-right-fist.webp" alt="右手握拳"> 維持返回</span>
             </div>
           </div>
 
@@ -470,22 +470,22 @@
             <div id="manuscript-options" class="manuscript-options">
               <div class="manuscript-opt-head">
                 <strong>選項</strong>
-                <span id="manuscript-opt-hint">左 ☝️✌️🤟 選取 ＋ 右 🖐️ 1.5s 確認</span>
+                <span id="manuscript-opt-hint">左 <img class="gesture-sticker" src="/assets/hand-left-point.webp" alt="左手食指"><img class="gesture-sticker" src="/assets/hand-left-victory.webp" alt="左手比 V"><img class="gesture-sticker" src="/assets/hand-left-three.webp" alt="左手三指"> 選取 ＋ 右 <img class="gesture-sticker" src="/assets/hand-right-open.webp" alt="右手張掌"> 1.5s 確認</span>
               </div>
               <p id="manuscript-toast" class="manuscript-toast" role="status" hidden></p>
               <div id="manuscript-opt-main" class="manuscript-opt-grid">
                 <button class="opt-btn" type="button" data-menu-scope="manuscript-main" data-menu-pose="point" data-opt-action="save">
-                  <span class="gesture-badge"><img src="/assets/hand-left-point.webp" alt="">左 ☝️</span>
+                  <span class="gesture-badge">左<img class="gesture-sticker" src="/assets/hand-left-point.webp" alt="左手食指"></span>
                   <strong>儲存進度</strong>
                   <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
                 </button>
                 <button class="opt-btn" type="button" data-menu-scope="manuscript-main" data-menu-pose="victory" data-opt-action="load">
-                  <span class="gesture-badge"><img src="/assets/hand-left-victory.webp" alt="">左 ✌️</span>
+                  <span class="gesture-badge">左<img class="gesture-sticker" src="/assets/hand-left-victory.webp" alt="左手比 V"></span>
                   <strong>載入存檔</strong>
                   <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
                 </button>
                 <button class="opt-btn" type="button" data-menu-scope="manuscript-main" data-menu-pose="three" data-opt-action="title">
-                  <span class="gesture-badge"><img src="/assets/hand-left-three.webp" alt="">左 🤟</span>
+                  <span class="gesture-badge">左<img class="gesture-sticker" src="/assets/hand-left-three.webp" alt="左手三指"></span>
                   <strong>回到標題</strong>
                   <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
                 </button>
@@ -493,7 +493,7 @@
               <div id="manuscript-slot-panel" class="manuscript-slot-panel" hidden>
                 <div class="manuscript-slot-bar">
                   <strong id="manuscript-slot-heading">選擇儲存槽位</strong>
-                  <button id="manuscript-slot-back" class="quiet" type="button" data-menu-scope="manuscript-slots" data-menu-pose="fist">✊ 返回選項</button>
+                  <button id="manuscript-slot-back" class="quiet" type="button" data-menu-scope="manuscript-slots" data-menu-pose="fist"><img class="gesture-sticker" src="/assets/hand-right-fist.webp" alt="右手握拳"> 返回選項</button>
                 </div>
                 <div id="manuscript-slot-list" class="manuscript-slot-list"></div>
                 <p class="manuscript-slot-note">※ 自動檔僅限於標題畫面載入</p>
@@ -501,7 +501,7 @@
             </div>
             <div class="manuscript-dismiss">
               <div class="manuscript-fist-exit">
-                <button id="manuscript-close" class="action" type="button" autofocus>👌👌 或 ✊ 1.2s 返回畫面</button>
+                <button id="manuscript-close" class="action" type="button" autofocus><span class="gesture-sticker-pair"><img class="gesture-sticker" src="/assets/hand-left-pinch.webp" alt="左手 OK"><img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"></span> 或 <img class="gesture-sticker" src="/assets/hand-right-fist.webp" alt="右手握拳"> 1.2s 返回畫面</button>
                 <span class="gesture-hold-bar manuscript-close-bar" aria-hidden="true"><i id="manuscript-fist-bar"></i></span>
               </div>
             </div>
@@ -510,18 +510,18 @@
       </section>
     </dialog>
 
-    <!-- Confirmation Dialog with 👌 1.5s Confirm & ✊ 1.5s Cancel -->
+    <!-- Confirmation Dialog with OK 1.5s Confirm & Fist 1.5s Cancel -->
     <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
       <h1 id="confirm-title">請確認</h1>
       <p id="confirm-message"></p>
-      <p class="confirm-gesture-cue">👌 維持 1.5s 確認 ｜ ✊ 維持 1.5s 返回</p>
+      <p class="confirm-gesture-cue"><img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> 維持 1.5s 確認 ｜ <img class="gesture-sticker" src="/assets/hand-right-fist.webp" alt="右手握拳"> 維持 1.5s 返回</p>
       <form method="dialog" class="confirm-actions">
         <button id="confirm-cancel-btn" class="action confirm-gesture-btn" value="cancel" autofocus>
-          <span>✊ 返回</span>
+          <span><img class="gesture-sticker" src="/assets/hand-right-fist.webp" alt="右手握拳"> 返回</span>
           <span class="gesture-hold-bar" aria-hidden="true"><i id="confirm-cancel-bar"></i></span>
         </button>
         <button id="confirm-ok-btn" class="action primary confirm-gesture-btn" value="confirm">
-          <span>👌 確認</span>
+          <span><img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> 確認</span>
           <span class="gesture-hold-bar" aria-hidden="true"><i id="confirm-ok-bar"></i></span>
         </button>
       </form>

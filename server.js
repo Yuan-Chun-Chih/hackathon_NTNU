@@ -9,17 +9,6 @@ import { BGM_TRACKS, SFX_MAP, VOICE_MAP } from './public/audioEngine.js';
 const port = Number(process.env.PORT || 4173);
 const apiKey = process.env.GEMINI_API_KEY?.trim();
 const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-const assetVersion = (() => {
-  const hash = createHash('sha256');
-  for (const file of [
-    'public/index.html', 'public/style.css', 'public/app.js', 'public/battle.js',
-    'public/campaign.js', 'public/item-traits.js', 'public/audioEngine.js',
-    'public/storage.js', 'public/hands.js', 'public/effects.js',
-  ]) {
-    try { hash.update(readFileSync(new URL(`./${file}`, import.meta.url))); } catch { /* ignore */ }
-  }
-  return hash.digest('hex').slice(0, 10);
-})();
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
@@ -36,6 +25,7 @@ const assets = new Map([
   ['/mirror-collision.js', ['mirror-collision.js', 'text/javascript; charset=utf-8']],
   ['/artifact-cutout-worker.js', ['artifact-cutout-worker.js', 'text/javascript; charset=utf-8']],
   ['/gesture-prompts.js', ['gesture-prompts.js', 'text/javascript; charset=utf-8']],
+  ['/gesture-stickers.js', ['gesture-stickers.js', 'text/javascript; charset=utf-8']],
   ['/item-traits.js', ['item-traits.js', 'text/javascript; charset=utf-8']],
   ['/audioEngine.js', ['audioEngine.js', 'text/javascript; charset=utf-8']],
   ['/storage.js', ['storage.js', 'text/javascript; charset=utf-8']],
@@ -95,6 +85,41 @@ for (const variant of ['internal', 'nosimd_internal']) {
     const file = `vision_wasm_${variant}.${extension}`;
     assets.set(`/mediapipe/wasm/${file}`, [`../node_modules/@mediapipe/tasks-vision/wasm/${file}`, mime]);
   }
+}
+
+const assetHashes = new Map();
+const assetVersion = (() => {
+  const globalHash = createHash('sha256');
+  const codeFiles = [
+    'public/index.html', 'public/style.css', 'public/app.js', 'public/battle.js',
+    'public/campaign.js', 'public/item-traits.js', 'public/audioEngine.js',
+    'public/storage.js', 'public/hands.js', 'public/effects.js', 'public/gesture-stickers.js',
+  ];
+  for (const file of codeFiles) {
+    try { globalHash.update(readFileSync(new URL(`./${file}`, import.meta.url))); } catch { /* ignore */ }
+  }
+  for (const [route, [name, contentType]] of assets.entries()) {
+    if (contentType.startsWith('image/') || contentType.startsWith('video/') || contentType.startsWith('audio/')) {
+      try {
+        const bytes = readFileSync(new URL(`./public/${name}`, import.meta.url));
+        const digest = createHash('sha1').update(bytes).digest('hex').slice(0, 10);
+        assetHashes.set(route, digest);
+        if (contentType.startsWith('image/')) globalHash.update(`${route}:${digest}\n`);
+      } catch { /* ignore */ }
+    }
+  }
+  return globalHash.digest('hex').slice(0, 10);
+})();
+
+function rewriteAssetUrls(text, isJs = false) {
+  let out = text.replace(/\/assets\/[a-zA-Z0-9_./-]+\.(?:webp|mp4)(?!\?v=)/g, (url) => {
+    const v = assetHashes.get(url) || assetVersion;
+    return `${url}?v=${v}`;
+  });
+  if (isJs) {
+    out = out.replace(/(\/assets\/[a-zA-Z0-9_./-]*(?:\$\{[^}]+\}[a-zA-Z0-9_./-]*)+)\.(webp|mp4)(?!\?v=)/g, `$1.$2?v=${assetVersion}`);
+  }
+  return out;
 }
 
 const schema = {
@@ -478,7 +503,8 @@ async function handleRequest(req, res) {
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=()');
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   try {
-    const path = new URL(req.url, 'http://localhost').pathname;
+    const reqUrl = new URL(req.url, 'http://localhost');
+    const path = reqUrl.pathname;
     if (req.method === 'POST' && path === '/api/analyze') return await analyze(req, res);
     if (req.method === 'POST' && path === '/api/guide') return await guide(req, res);
     if (req.method === 'POST' && path === '/api/monster-dialogue') return await monsterDialogue(req, res);
@@ -496,30 +522,40 @@ async function handleRequest(req, res) {
     const [name, contentType] = asset;
     let data = await readFile(new URL(`./public/${name}`, import.meta.url));
     if (name === 'index.html') {
-      const html = data.toString('utf8')
-        .replace('href="/style.css"', `href="/style.css?v=${assetVersion}"`)
-        .replace('src="/app.js"', `src="/app.js?v=${assetVersion}"`);
+      const html = rewriteAssetUrls(
+        data.toString('utf8')
+          .replace('href="/style.css"', `href="/style.css?v=${assetVersion}"`)
+          .replace('src="/app.js"', `src="/app.js?v=${assetVersion}"`),
+      );
       data = Buffer.from(html, 'utf8');
+    } else if (contentType.startsWith('text/css')) {
+      data = Buffer.from(rewriteAssetUrls(data.toString('utf8')), 'utf8');
     } else if (contentType.startsWith('text/javascript') && !name.startsWith('../')) {
-      const js = data.toString('utf8')
-        .replace(/(from\s+['"]\.\/[a-zA-Z0-9_-]+\.js)(['"])/g, `$1?v=${assetVersion}$2`)
-        .replace(/(import\(['"]\.\/[a-zA-Z0-9_-]+\.js)(['"]\))/g, `$1?v=${assetVersion}$2`)
-        .replace(/(Worker\(['"]\/[a-zA-Z0-9_-]+\.js)(['"]\))/g, `$1?v=${assetVersion}$2`);
+      const js = rewriteAssetUrls(
+        data.toString('utf8')
+          .replace(/(from\s+['"]\.\/[a-zA-Z0-9_-]+\.js)(['"])/g, `$1?v=${assetVersion}$2`)
+          .replace(/(import\(['"]\.\/[a-zA-Z0-9_-]+\.js)(['"]\))/g, `$1?v=${assetVersion}$2`)
+          .replace(/(Worker\(['"]\/[a-zA-Z0-9_-]+\.js)(['"]\))/g, `$1?v=${assetVersion}$2`),
+        true,
+      );
       data = Buffer.from(js, 'utf8');
     }
     const isAppCode = contentType.startsWith('text/html')
       || contentType.startsWith('text/css')
       || contentType.startsWith('text/javascript');
     const etag = `"${createHash('sha1').update(data).digest('hex').slice(0, 16)}"`;
-    const cacheHeaders = isAppCode
+    const reqVer = reqUrl.searchParams.get('v');
+    const expectedHash = assetHashes.get(path);
+    const isImmutableVersioned = !isAppCode && Boolean(reqVer && (reqVer === expectedHash || reqVer === assetVersion));
+    const cacheHeaders = isImmutableVersioned
       ? {
-        'Cache-Control': 'no-cache, must-revalidate',
-        'CDN-Cache-Control': 'no-store',
-        'Cloudflare-CDN-Cache-Control': 'no-store',
+        'Cache-Control': 'public, max-age=31536000, immutable',
         ETag: etag,
       }
       : {
-        'Cache-Control': 'public, max-age=86400',
+        'Cache-Control': 'no-cache, must-revalidate',
+        'CDN-Cache-Control': 'no-store',
+        'Cloudflare-CDN-Cache-Control': 'no-store',
         ETag: etag,
       };
     const rangeHeader = req.headers.range;

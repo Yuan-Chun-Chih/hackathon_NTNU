@@ -2664,7 +2664,7 @@ body[data-vn-overlay="true"] .vn-stage {
 }
 .manuscript-fist-exit .action { width: 100%; }
 
-/* Confirmation Dialog with 👌 1.5s & ✊ 1.5s hold bars */
+/* Confirmation Dialog with OK 1.5s & Fist 1.5s hold bars */
 .confirm-dialog h1 { margin: 0 0 8px; font-family: var(--serif); font-size: 1.2rem; color: #ffe5b4; }
 .confirm-gesture-cue {
   margin: 0 0 14px !important;
@@ -2705,5 +2705,88 @@ body[data-vn-overlay="true"] .vn-stage {
   .weapon-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .battle-vitals-dock { width: 95vw; padding: 8px 10px; }
   .skill-strip { max-width: 44vw; }
+}
+
+/* Inline gesture stickers (replacing hand emojis with library hand art) */
+.gesture-sticker {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  min-width: 18px;
+  min-height: 18px;
+  object-fit: contain;
+  vertical-align: -0.32em;
+  margin: 0 0.08em;
+  padding: 1px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fcf3de, #e3c89a);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(132, 92, 46, 0.32);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+.gesture-sticker[data-flip="true"] {
+  transform: scaleX(-1);
+}
+.gesture-sticker-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  vertical-align: -0.3em;
+  margin: 0 0.08em;
+}
+.gesture-sticker-pair .gesture-sticker {
+  margin: 0;
+  vertical-align: middle;
+}
+.gesture-badge .gesture-sticker {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+  margin: 0;
+}
+.gesture-hand-pill .gesture-sticker,
+.gesture-hand-pill .gesture-sticker-pair {
+  vertical-align: middle;
+}
+.gesture-hand-pill .gesture-sticker {
+  width: 19px;
+  height: 19px;
+  min-width: 19px;
+  min-height: 19px;
+}
+.skill-chip .gesture-sticker,
+.skill-strip-core .gesture-sticker,
+.charge-item-pill .gesture-sticker {
+  width: 19px;
+  height: 19px;
+  min-width: 19px;
+  min-height: 19px;
+  vertical-align: middle;
+}
+.lane-beacon > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.lane-beacon .gesture-sticker {
+  width: 24px;
+  height: 24px;
+  vertical-align: middle;
+}
+.mirror-status #tracking {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.mirror-status .gesture-sticker {
+  width: 19px;
+  height: 19px;
+  vertical-align: middle;
+}
+.action .gesture-sticker,
+.quiet .gesture-sticker,
+.manuscript-actions .gesture-sticker,
+.vn-next-cue .gesture-sticker {
+  vertical-align: -0.28em;
 }
 
