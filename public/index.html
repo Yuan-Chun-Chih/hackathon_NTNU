@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="拿起手邊的實物，闖過三座地城，找出歸還清冊裡被抹去的名字。">
-  <title>深淵實物煉金師｜歸還清冊</title>
+  <meta name="description" content="拿起手邊的日常雜物變身，闖過失控的校園願望，趕在早八前撤回契約。">
+  <title>臨時魔法少女：請用你的日常雜物變身！</title>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body data-screen="story">
   <main id="game">
-    <section class="arena" id="arena" tabindex="-1" data-chapter="bells" data-state="idle" data-fx="none" aria-label="沉鐘廳戰場">
+    <section class="arena" id="arena" tabindex="-1" data-chapter="bells" data-state="idle" data-fx="none" aria-label="早八鐘樓戰場">
       <div class="arena-vignette"></div>
       <div class="corridor-portal" id="corridor-portal" aria-hidden="true">
         <div class="corridor-world">
@@ -24,33 +24,39 @@
       <div class="torch" aria-hidden="true"></div>
       <div class="arena-hud">
         <div class="boss-hud">
-          <p id="room-name">沉鐘廳</p>
-          <h2 id="enemy-name">誦名人</h2>
+          <p id="room-name">早八鐘樓</p>
+          <h2 id="enemy-name">七點五十九分魔女</h2>
         <p id="boss-rule" class="boss-rule" hidden></p>
+        <p id="mirror-contacts" class="mirror-contacts" hidden></p>
+        <p id="attack-cue" class="attack-cue" hidden></p>
         <p id="boss-stage" class="boss-stage" hidden></p>
-          <div class="boss-hp-wrap">
-            <div class="hp-track boss-hp-track"><div id="boss-hp-bar" class="hp-fill boss-hp-fill"></div></div>
-            <span id="boss-hp-text" class="hp-num">180 / 180</span>
-          </div>
           <div class="boss-windup-wrap" id="boss-windup-wrap">
             <div class="windup-track"><div id="boss-windup-bar" class="windup-fill"></div></div>
             <span id="boss-windup-label" class="windup-label">觀察敵勢</span>
           </div>
-          <div class="boss-seals" id="boss-seals" role="img" aria-label="誦名人剩餘一層封印"><i></i><i hidden></i></div>
+          <div class="boss-seals" id="boss-seals" role="img" aria-label="七點五十九分魔女剩餘一層封印"><i></i><i hidden></i></div>
         </div>
       </div>
-      <video id="monster-emerge-video" class="monster-emerge-video" muted playsinline preload="auto" aria-hidden="true" hidden></video>
+      <div id="arena-stills" class="cinematic-stills arena-stills" aria-hidden="true" hidden><img alt=""><img alt=""></div>
+      <div id="mirror-world" class="mirror-world" aria-hidden="true">
+        <div class="mirror-world-room"><canvas id="mirror-world-3d"></canvas></div>
+        <div class="mirror-world-glass"><img id="mirror-world-echo" src="/assets/mirror-relic.webp" alt=""></div>
+        <span id="mirror-seam" class="mirror-seam"></span>
+      </div>
       <div class="monster">
         <div class="eye-aura"></div>
         <img id="enemy-sprite" src="/assets/bell-keeper.webp" alt="" draggable="false">
         <div class="eye-core"></div>
       </div>
+      <div class="attendance-echoes" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="contract-ribbons" aria-hidden="true"><i></i><i></i><b id="contract-seal"></b></div>
       <div class="flood-reflection" aria-hidden="true"><img id="flood-echo" src="/assets/drowned-archivist.webp" alt=""></div>
       <div class="target target-left" aria-hidden="true"></div>
       <div class="target target-right" aria-hidden="true"></div>
       <div class="sight" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="smoke" aria-hidden="true"></div>
       <canvas id="effects" aria-hidden="true"></canvas>
+      <div class="returner-hand" id="returner-hand" aria-hidden="true" hidden><span id="palm-seal" class="palm-seal"></span></div>
       <img id="flying-artifact" alt="" aria-hidden="true" hidden>
       <div class="impact" aria-hidden="true"></div>
       <div class="danger-zone" aria-hidden="true"></div>
@@ -58,11 +64,30 @@
       <p class="visually-hidden" id="battle-status" role="status"></p>
     </section>
 
+    <div id="mirror-tear" class="mirror-tear" aria-hidden="true" hidden>
+      <div class="mirror-tear-panel"></div><div class="mirror-tear-panel"></div><i></i><i></i><i></i><i></i>
+    </div>
+
+    <section id="boss-intro-splash" class="boss-intro-splash" aria-live="polite" aria-atomic="true" hidden>
+      <div class="boss-intro-backdrop" aria-hidden="true"></div>
+      <div class="boss-intro-spotlight" aria-hidden="true"></div>
+      <div class="boss-intro-stage" aria-hidden="true">
+        <img id="boss-intro-sprite" class="boss-intro-sprite" src="" alt="" draggable="false">
+      </div>
+      <div class="boss-intro-plate">
+        <p id="boss-intro-order" class="boss-intro-order"></p>
+        <h2 id="boss-intro-name" class="boss-intro-name"></h2>
+        <div class="boss-intro-rule" aria-hidden="true"></div>
+        <p id="boss-intro-epithet" class="boss-intro-epithet"></p>
+      </div>
+      <span class="boss-intro-skip">點擊畫面或按空白鍵略過</span>
+    </section>
+
     <button class="speaker-shade" id="speaker-shade" aria-label="繼續遊戲" hidden></button>
     <img id="speaker-monster" class="speaker-monster" alt="" hidden>
     <aside class="monster-speech" id="monster-speech" aria-live="polite" hidden>
         <div class="monster-speech-head">
-          <strong id="monster-speech-name">誦名人</strong>
+          <strong id="monster-speech-name">七點五十九分魔女</strong>
           <span id="monster-speech-tag" class="monster-tag">低語</span>
           <button class="guide-dismiss" id="monster-speech-close" type="button" aria-label="收起怪物低語">×</button>
         </div>
@@ -70,7 +95,12 @@
         <p id="monster-speech-clue" class="monster-clue" hidden></p>
     </aside>
 
-    <figure class="story-scene" id="story-scene" aria-hidden="true"><img id="story-image" class="scene-change" src="/assets/intro-night-call.webp" alt="" fetchpriority="high"><video id="story-video" class="story-video" muted playsinline preload="auto" aria-hidden="true" hidden></video><span class="true-reflection"></span></figure>
+    <figure class="story-scene" id="story-scene" aria-hidden="true"><img id="story-image" class="scene-change" src="/assets/intro-night-call.webp" alt="" fetchpriority="high"><div id="story-stills" class="cinematic-stills" aria-hidden="true" hidden><img alt=""><img alt=""></div><span class="true-reflection"></span></figure>
+    <div id="hand-reflection" class="hand-reflection" aria-hidden="true" hidden>
+      <img id="reflection-left" src="/assets/casting-hand.webp" alt="">
+      <img id="reflection-right" src="/assets/holding-hand.webp" alt="">
+      <img id="reflection-item" class="reflection-item" alt="" hidden>
+    </div>
     <section class="story-caption" id="story-caption" aria-live="polite" aria-atomic="true" hidden>
       <h2 id="story-title" tabindex="-1"></h2>
       <p id="story-text"></p>
@@ -81,14 +111,14 @@
       <figcaption><span>原件</span><strong id="return-proof-name"></strong></figcaption>
     </figure>
     <article class="ending-ledger" id="ending-ledger" aria-labelledby="ledger-title" hidden>
-      <h2 id="ledger-title">失物招領存根</h2>
+      <h2 id="ledger-title">契約撤回存根</h2>
       <div class="ledger-entry">
         <img id="ledger-photo" alt="最初入鏡並完成鑑定的實物" hidden>
         <span id="ledger-sample" hidden>演練物件</span>
-        <div><p>歸還物</p><strong id="ledger-item"></strong><p id="ledger-use"></p><p>登記日期</p><time id="ledger-date"></time></div>
+        <div><p>驗證原件</p><strong id="ledger-item"></strong><p id="ledger-use"></p><p>撤回日期</p><time id="ledger-date"></time></div>
       </div>
       <ul id="ledger-records" aria-label="其他實物的鑑定紀錄" hidden></ul>
-      <div class="ledger-sign"><span>領取人簽名</span><strong id="ledger-signature">與原筆跡相符</strong></div>
+      <div class="ledger-sign"><span>撤回人</span><strong id="ledger-signature">由本人撤回</strong></div>
       <p class="ledger-stamp" id="ledger-status"></p>
     </article>
 
@@ -97,23 +127,24 @@
       <div class="virtual-hand hand-right">
         <img id="hand-right-sprite" src="/assets/holding-hand.webp" alt="">
         <div id="artifact" class="artifact" hidden><img id="artifact-photo" alt="玩家拍攝並裝備的實物"><span id="artifact-name"></span></div>
+        <img class="artifact-grip" src="/assets/holding-hand.webp" alt="" aria-hidden="true">
       </div>
     </div>
 
     <header class="topbar">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">✧</span>
-        <div><h1>深淵實物煉金師</h1><span class="wordmark" lang="en">ABYSSAL ALCHEMIST</span></div>
+        <div><h1>臨時魔法少女</h1><span class="wordmark">請用你的日常雜物變身</span></div>
       </div>
       <div class="top-actions">
         <span class="connection" id="connection">連線檢查中</span>
         <button class="quiet" id="lens" aria-pressed="false">開鏡</button>
         <button class="quiet" id="sound" aria-pressed="false">開啟聲音</button>
         <button class="quiet" id="full" aria-pressed="false">全螢幕</button>
-        <button class="quiet guide-button" id="guide-open" aria-haspopup="dialog" hidden>問燼燈</button>
+        <button class="quiet guide-button" id="guide-open" aria-haspopup="dialog" hidden>問 Q 比</button>
       </div>
     </header>
-    <button id="manuscript-open" class="quiet manuscript-tab" aria-haspopup="dialog" hidden>煉金手稿</button>
+    <button id="manuscript-open" class="quiet manuscript-tab" aria-haspopup="dialog" hidden>變身手冊</button>
 
     <section class="mirror" id="mirror" aria-label="手部鏡像" hidden>
       <div class="mirror-feed">
@@ -124,12 +155,12 @@
       <div class="mirror-status"><span id="tracking" aria-live="polite">啟動攝影機</span><button id="camera-off" class="quiet">關閉鏡頭</button></div>
     </section>
 
-    <aside class="guide-appearance" id="guide-tip" aria-label="燼燈的提示" data-center="false" hidden>
+    <aside class="guide-appearance" id="guide-tip" aria-label="Q 比的提示" data-center="false" hidden>
       <div class="guide-reflection" aria-hidden="true"><img id="guide-reflection-image" alt=""></div>
-      <img class="guide-portrait" src="/assets/ember-elf-silver-calm.webp" alt="披斗篷、提燈的銀髮精靈燼燈" decoding="async">
+      <img class="guide-portrait" src="/assets/kyubey-calm.webp" alt="白絨毛與深紅眼睛的 Q 比" decoding="async">
       <div class="guide-speech">
         <button class="guide-dismiss" id="tip-close" aria-label="收起提示">×</button>
-        <p class="guide-name">燼燈</p>
+        <p class="guide-name">Q 比</p>
         <div role="status" aria-atomic="true">
           <h2 id="tip-heading"></h2>
           <p id="tip-text"></p>
@@ -142,8 +173,8 @@
 
     <aside class="embrace-hint" id="embrace-hint" hidden>
       <div class="embrace-poses" aria-hidden="true">
-        <span>←</span><canvas id="embrace-left" width="132" height="132"></canvas>
-        <canvas id="embrace-right" width="132" height="132"></canvas><span>→</span>
+        <span>←</span><img id="embrace-left" src="/assets/casting-hand.webp" alt="">
+        <img id="embrace-right" src="/assets/hand-right-open.webp" alt=""><span>→</span>
       </div>
       <p id="embrace-instruction" role="status"></p>
     </aside>
@@ -153,28 +184,48 @@
       <p id="thought-text"></p>
     </aside>
 
-    <aside id="gesture-hint" class="gesture-hint parchment-card" aria-label="羊皮紙手勢素描提示" hidden>
-      <div class="parchment-head">
-        <span>煉金手稿</span>
-        <span id="gesture-ai-badge" class="parchment-seal">墨線草圖</span>
+    <aside id="gesture-hint" class="gesture-hint grimoire-card" aria-label="手勢操作指引" hidden>
+      <div class="grimoire-head">
+        <span id="gesture-hand-pill" class="gesture-hand-pill">雙手</span>
+        <span id="gesture-stage-badge" class="gesture-stage-badge">操作指引</span>
       </div>
-      <div class="parchment-art">
-        <img id="gesture-ai-img" alt="" decoding="async" hidden>
-        <canvas id="gesture-first" width="120" height="120" aria-hidden="true"></canvas>
-        <svg id="gesture-ai-first" viewBox="0 0 100 100" aria-hidden="true" hidden></svg>
-        <canvas id="gesture-second" width="120" height="120" aria-hidden="true" hidden></canvas>
-        <svg id="gesture-ai-second" viewBox="0 0 100 100" aria-hidden="true" hidden></svg>
+      <div class="grimoire-visual">
+        <div class="gesture-slot" id="gesture-slot-primary">
+          <div class="gesture-medallion">
+            <img id="gesture-first" alt="" decoding="async">
+          </div>
+          <span id="gesture-primary-tag" class="gesture-slot-tag" hidden></span>
+        </div>
+        <span id="gesture-joiner" class="gesture-joiner" hidden>或</span>
+        <div class="gesture-slot" id="gesture-slot-secondary" hidden>
+          <div class="gesture-medallion">
+            <img id="gesture-second" alt="" decoding="async">
+          </div>
+          <span id="gesture-secondary-tag" class="gesture-slot-tag" hidden></span>
+        </div>
+        <div id="gesture-motion-cue" class="gesture-motion-cue" aria-hidden="true" hidden></div>
       </div>
-      <p id="gesture-caption"></p>
+      <div class="grimoire-copy">
+        <strong id="gesture-title" class="gesture-title"></strong>
+        <p id="gesture-caption" class="gesture-sub"></p>
+      </div>
     </aside>
 
-    <footer class="combat-controls" hidden>
+    <section class="battle-life" aria-label="雙方血量">
       <div class="player-life">
         <span>生命</span>
         <div class="hp-track player-hp-track"><div id="player-hp-bar" class="hp-fill player-hp-fill"></div></div>
         <span id="player-hp-text" class="hp-num">100 / 100</span>
         <div class="hearts visually-hidden" id="hearts" role="img" aria-label="生命 100 / 100"><i></i><i></i><i></i></div>
       </div>
+      <div class="boss-hp-wrap">
+        <span>對手</span>
+        <div class="hp-track boss-hp-track"><div id="boss-hp-bar" class="hp-fill boss-hp-fill"></div></div>
+        <span id="boss-hp-text" class="hp-num">180 / 180</span>
+      </div>
+    </section>
+
+    <footer class="combat-controls" hidden>
       <div class="combat-center">
         <div class="charge-hud" id="charge-hud">
           <span id="charge-label" class="charge-label">✊ 雙拳防禦姿態</span>
@@ -197,17 +248,20 @@
       <section class="manuscript-paper">
         <div class="manuscript-content">
           <p id="manuscript-chapter"></p>
-          <h2 id="manuscript-title">煉金手稿</h2>
+          <h2 id="manuscript-title">變身手冊</h2>
           <p id="manuscript-rule"></p>
           <ul id="manuscript-spells"></ul>
-          <p class="manuscript-key">右手張掌施放。單手時，蓄力後捏合施放。</p>
-          <p class="manuscript-key">握拳防禦 · 未蓄力時捏合使用實物（雙手模式用右手）</p>
+          <div class="manuscript-actions">
+            <p><img src="/assets/hand-right-open.webp" alt="">右手張掌施放</p>
+            <p><img src="/assets/hand-right-fist.webp" alt="">握拳防禦</p>
+            <p><img class="mirrored-pose" src="/assets/hand-left-pinch.webp" alt="">捏合使用實物 · 單手蓄力後捏合施放</p>
+          </div>
         </div>
         <div class="manuscript-dismiss">
           <div class="manuscript-pinch" aria-hidden="true">
-            <canvas id="manuscript-pinch-left" width="132" height="132"></canvas>
+            <img id="manuscript-pinch-left" src="/assets/hand-left-pinch.webp" alt="">
             <span class="manuscript-pinch-plus">+</span>
-            <canvas id="manuscript-pinch-right" width="132" height="132"></canvas>
+            <img id="manuscript-pinch-right" class="mirrored-pose" src="/assets/hand-left-pinch.webp" alt="">
           </div>
           <button id="manuscript-close" class="action" type="button" autofocus>單手捏合收起</button>
         </div>
@@ -215,7 +269,7 @@
     </dialog>
     <dialog class="guide" id="guide" aria-labelledby="guide-title">
       <div class="guide-heading">
-        <div class="guide-identity"><img src="/assets/ember-elf-silver-calm.webp" alt="" loading="lazy"><h2 id="guide-title">問燼燈</h2></div>
+        <div class="guide-identity"><img src="/assets/kyubey-calm.webp" alt="" loading="lazy"><h2 id="guide-title">問 Q 比</h2></div>
         <button class="quiet" id="guide-close">關閉</button>
       </div>
       <div class="conversation" id="conversation" role="log" aria-label="對話"></div>

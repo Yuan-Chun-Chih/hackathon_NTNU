@@ -41,7 +41,17 @@ function line(ctx, [x, y, ...coordinates]) {
   ctx.stroke();
 }
 
-/** Crisp dark-sepia ink sketch on aged parchment (instant fallback before/alongside AI sketch) */
+const activeTips = {
+  open: [[8, 30], [17, 15], [28, 8], [39, 11], [50, 19]],
+  victory: [[19, 11], [42, 10]],
+  point: [[27, 11]],
+  thumb: [[13, 13]],
+  three: [[20, 12], [32, 7], [45, 12]],
+  pinch: [[18, 22]],
+  fist: [],
+};
+
+/** Crisp high-contrast alchemy ink sketch on illuminated parchment medallion */
 export function drawGesture(canvas, pose, direction = '', hand = '') {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -49,45 +59,97 @@ export function drawGesture(canvas, pose, direction = '', hand = '') {
   ctx.scale(canvas.width / 66, canvas.height / 66);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+
+  // Subtle inscribed alchemy compass ring in background
+  ctx.save();
+  ctx.strokeStyle = 'rgba(138, 95, 42, 0.24)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(33, 35, 25, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([2.5, 3.5]);
+  ctx.beginPath();
+  ctx.arc(33, 35, 21, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
   ctx.save();
   if (direction === 'left' || direction === 'right') {
     ctx.translate(33, 38);
-    ctx.rotate(direction === 'left' ? -0.53 : 0.53);
+    ctx.rotate(direction === 'left' ? -0.46 : 0.46);
     ctx.translate(-33, -38);
   } else if (hand === 'left') {
     ctx.translate(66, 0);
     ctx.scale(-1, 1);
   }
+
   const strokes = poses[pose] || poses.open;
-  ctx.strokeStyle = 'rgba(72, 46, 24, 0.25)';
-  ctx.lineWidth = 8;
+
+  // Warm drop-halo under strokes for legibility
+  ctx.strokeStyle = 'rgba(116, 68, 26, 0.28)';
+  ctx.lineWidth = 8.4;
   for (const finger of strokes) line(ctx, finger);
-  ctx.strokeStyle = '#332113';
-  ctx.lineWidth = 3.6;
+
+  // Inner pale parchment core so fingers feel solid & sculptural
+  ctx.strokeStyle = '#efe0be';
+  ctx.lineWidth = 5.4;
   for (const finger of strokes) line(ctx, finger);
+
+  // Deep espresso ink outline
+  ctx.strokeStyle = '#24150a';
+  ctx.lineWidth = 3.1;
+  for (const finger of strokes) line(ctx, finger);
+
+  // Sculpted palm silhouette
   ctx.beginPath();
-  ctx.ellipse(33, 45, 14, 12, -0.13, 0, 2 * Math.PI);
-  ctx.fillStyle = 'rgba(130, 92, 52, 0.22)';
+  ctx.ellipse(33, 44.5, 13.5, 11.5, -0.1, 0, 2 * Math.PI);
+  ctx.fillStyle = '#e7d2a8';
   ctx.fill();
-  ctx.strokeStyle = '#332113';
-  ctx.lineWidth = 2.2;
+  ctx.strokeStyle = '#24150a';
+  ctx.lineWidth = 2.4;
   ctx.stroke();
-  line(ctx, [27, 56, 27, 62, 39, 62, 39, 56]);
-  if (pose === 'pinch') {
+
+  // Palm alchemy emblem dot
+  ctx.beginPath();
+  ctx.arc(33, 44.5, 2.2, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(154, 58, 30, 0.52)';
+  ctx.fill();
+
+  // Cuff / wrist lines
+  line(ctx, [26, 55, 26, 62, 40, 62, 40, 55]);
+
+  // Highlight active/extended fingertips with luminous vermilion-gold focus rings
+  const tips = activeTips[pose] || [];
+  for (const [tx, ty] of tips) {
     ctx.beginPath();
-    ctx.arc(18, 22, 5.6, 0, 2 * Math.PI);
-    ctx.strokeStyle = '#963a23';
+    ctx.arc(tx, ty, pose === 'pinch' ? 6.2 : 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = pose === 'pinch' ? 'rgba(196, 66, 36, 0.22)' : 'rgba(218, 128, 38, 0.34)';
+    ctx.fill();
+    ctx.strokeStyle = '#a3331b';
     ctx.lineWidth = 1.6;
     ctx.stroke();
   }
   ctx.restore();
 
-  ctx.strokeStyle = '#7e2a1b';
-  ctx.lineWidth = 2.4;
-  if (direction === 'left' || direction === 'both') line(ctx, [13, 14, 6, 19, 13, 24]);
-  if (direction === 'right' || direction === 'both') line(ctx, [53, 14, 60, 19, 53, 24]);
-  if (direction === 'center') ctx.strokeRect(24, 4, 8, 8);
-  if (direction === 'down') line(ctx, [58, 20, 58, 47, 53, 41, 58, 47, 63, 41]);
+  // Bold directional motion arrows with arcs
+  ctx.strokeStyle = '#a62b17';
+  ctx.fillStyle = '#a62b17';
+  ctx.lineWidth = 2.6;
+  if (direction === 'left' || direction === 'both') {
+    line(ctx, [21, 13, 8, 13]);
+    line(ctx, [13, 8.5, 7.5, 13, 13, 17.5]);
+  }
+  if (direction === 'right' || direction === 'both') {
+    line(ctx, [45, 13, 58, 13]);
+    line(ctx, [53, 8.5, 58.5, 13, 53, 17.5]);
+  }
+  if (direction === 'center') {
+    ctx.strokeRect(26, 5, 14, 10);
+  }
+  if (direction === 'down') {
+    line(ctx, [57, 16, 57, 48]);
+    line(ctx, [51.5, 42, 57, 49, 62.5, 42]);
+  }
   ctx.restore();
 }
 

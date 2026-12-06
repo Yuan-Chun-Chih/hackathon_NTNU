@@ -25,7 +25,7 @@ export const effects = {
 export const SPELLS = {
   fire: {
     id: 'fire',
-    name: '深淵火印',
+    name: '星火印',
     chargeSec: 1.55,
     interruptThreshold: 0.72,
     minDamage: 18,
@@ -117,6 +117,10 @@ export class Battle {
       : this.mechanic === 'memory' || this.mechanic === 'reforge' && this.reforged ? this.lastSpellHit : null;
   }
 
+  get weakness() {
+    return this.act?.weakness || this.chapter.weakness;
+  }
+
   get interruptReady() {
     if (this.chargeElement === 'none') return false;
     const spec = SPELLS[this.chargeElement];
@@ -124,8 +128,18 @@ export class Battle {
   }
 
   get tactic() {
+    const proof = this.originalTactic;
+    if (proof) return proof;
     if (!this.itemUses) return null;
     return this.tacticFor(this.effect);
+  }
+
+  get originalTactic() {
+    if (this.chapter.id !== 'surety' || this.originalUsed || this.mechanic !== 'sidestep'
+      || !this.unlocked.has('wind') || !['sidestep-cue', 'sidestep'].includes(this.phase)) return null;
+    return { original: true, spell: 'wind', fx: 'veil', title: '用原件卡住續約',
+      detail: '開場的原件卡在契約帶之間。Q 比伸手拉紙，露出撤回印記。',
+      durationMs: 4300, damageBonus: .60 };
   }
 
   tacticFor(effect) {
@@ -136,7 +150,8 @@ export class Battle {
   }
 
   get canUseItem() {
-    return this.itemUses > 0 && this.phase !== 'exposed' && (!this.blocksPlayerAttack || Boolean(this.tactic));
+    return Boolean(this.originalTactic)
+      || this.itemUses > 0 && this.phase !== 'exposed' && (!this.blocksPlayerAttack || Boolean(this.tactic));
   }
 
   exposeWithItem(tactic) {
@@ -254,7 +269,7 @@ export class Battle {
     } else if (this.phase === 'sidestep-cue' && this.elapsed >= 480) {
       this.transition('sidestep');
     } else if (this.phase === 'sidestep' && this.elapsed >= 1900) {
-      const attack = this.act ? '燼燈的索印' : '歸物者的抓擊';
+      const attack = this.act ? 'Q 比的自動續約帶' : '一次過件使魔的收件手';
       this.receiveBossHit(`${attack}打斷了蓄力！`, `grab-${this.aim}`, 24);
     } else if (this.phase === 'windup' && this.elapsed >= this.windupDuration()) {
       this.transition('counter');
@@ -264,7 +279,7 @@ export class Battle {
       } else {
         this.receiveBossHit(`${this.chapter.enemy}的攻擊落下！`, 'miss', 22);
       }
-    } else if (this.phase === 'exposed' && this.elapsed >= 3300 + this.bonuses.exposedExtra) {
+    } else if (this.phase === 'exposed' && this.elapsed >= (this.itemOpening?.durationMs ?? 3300) + this.bonuses.exposedExtra) {
       this.transition('recover', 'none', '實物造成的破綻已消失，守衛重新鎖定。');
     } else if (this.phase === 'recover' && this.elapsed >= 1100) {
       if (this.chapter.mechanic === 'reforge' && this.bossHp <= this.bossMaxHp * 0.5 && !this.reforged) {
@@ -281,6 +296,7 @@ export class Battle {
     const el = this.chargeElement;
     if (!this.unlocked.has(el) || this.charge < .08) return false;
     this.lastTacticFollowup = null;
+    this.lastElementWeakness = false;
     const spec = SPELLS[el];
     if (el === this.immunity || this.phase === 'echo') {
       this.charge *= .75;
@@ -293,13 +309,16 @@ export class Battle {
     const ratio = Math.max(0.12, this.charge);
     const conductive = el === 'lightning' && this.soakMs > 0;
     const followup = this.itemOpening?.spell === el ? this.itemOpening : null;
-    const openingBonus = followup ? .45 : this.phase === 'staggered' || this.phase === 'exposed' ? .25 : 0;
-    const rawDamage = Math.round((spec.minDamage + (spec.maxDamage - spec.minDamage) * ratio) * (1 + openingBonus + (conductive ? .30 : 0)));
-    const castName = [spec.name, followup?.title, conductive && '水面導電'].filter(Boolean).join(' · ');
+    const openingBonus = followup ? (followup.damageBonus ?? .45) : this.phase === 'staggered' || this.phase === 'exposed' ? .25 : 0;
+    const weakHit = el === this.weakness;
+    const damageMultiplier = 1 + openingBonus + (conductive ? .30 : 0) + (weakHit ? .25 : 0);
+    const rawDamage = Math.round((spec.minDamage + (spec.maxDamage - spec.minDamage) * ratio) * damageMultiplier);
+    const castName = [spec.name, followup?.title, conductive && '水面導電', weakHit && '屬性克制'].filter(Boolean).join(' · ');
     const interrupted = ratio >= spec.interruptThreshold && ['windup', 'counter'].includes(this.phase);
 
     this.lastDamageDealt = rawDamage;
     this.lastTacticFollowup = followup;
+    this.lastElementWeakness = weakHit;
     const pendingReforge = this.chapter.mechanic === 'reforge' && !this.reforged;
     this.bossHp = Math.max(pendingReforge ? 1 : 0, this.bossHp - rawDamage);
     this.lastSpellHit = el;
@@ -351,9 +370,28 @@ export class Battle {
     return true;
   }
 
-  useConsumable() {
+  useConsumable(mirrorHits = 0) {
     if (!this.canUseItem) return null;
-    const tactic = this.tactic;
+    let tactic = this.tactic;
+    if (tactic?.original) {
+      this.originalUsed = true;
+      this.lastDamageDealt = 0;
+      this.lastTacticFollowup = null;
+      this.exposeWithItem(tactic);
+      return true;
+    }
+    if (tactic && this.chapter.id === 'mirror') {
+      if (mirrorHits < 1) return null;
+      const reflect = this.effect === 'reflect';
+      const both = mirrorHits === 2;
+      tactic = { ...tactic,
+        title: both ? '雙束攔截' : reflect ? '單束折回' : '截住一道',
+        detail: both ? '實物同時截住兩道鏡光，鏡殼整條接縫敞開了。'
+          : reflect ? '亮面把一道鏡光折回，鏡殼一側被照出接縫。' : '一道鏡光被擋下，另一道從旁擦過。接縫只開了一瞬。',
+        durationMs: both ? 3930 : reflect ? 2700 : 1930,
+        damageBonus: both ? .60 : reflect ? .45 : .33,
+      };
+    }
     this.itemUses--;
     const spec = this.consumable;
     const heal = Math.min(spec.heal, this.playerMaxHp - this.playerHp);

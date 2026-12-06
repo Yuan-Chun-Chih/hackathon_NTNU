@@ -29,9 +29,9 @@ export function battleBonuses(chapter, effect, item, familiar = false) {
     resonant,
     personal,
     mirrorReflector,
-    hint: resonant ? `${material === 'metal' ? '金屬的顫音' : '實物的聲響'}蓋過了鐘裡的假嗓音。誦名人的殘影提早散去。`
-      : personal ? '「這是你的？」歸物者盯著物品一愣。閃過抓擊後，牠會多露出半拍破綻。'
-      : mirrorReflector ? '「別照我。」鏡眼怕自己的光。反光物能讓你多一點時間把光折回去。'
+    hint: resonant ? `${material === 'metal' ? '金屬的顫音' : '實物的聲響'}蓋過了代答到的聲音。七點五十九分魔女的殘影會更早散去。`
+      : personal ? '使魔看見貼身物會多核對一眼。閃過抓擊後，反擊窗口會更長。'
+      : mirrorReflector ? '反光物能多撐片刻。抓緊時間把補光折向鏡面。'
       : '',
   };
 }
@@ -41,36 +41,36 @@ const itemTactics = {
     phases: ['echo', 'windup', 'counter'],
     spells: ['fire'],
     fx: 'lure',
-    title: '假鐘失聲',
-    detail: '實物的共鳴蓋過了假鐘。誦名人轉向側柱，本體失去殘影的掩護。',
-    reply: '「鐘裡那個聲音是誰的……為什麼我聽不見自己的名字？」',
+    title: '全班只有本人回頭',
+    detail: '實物蓋過假鐘。魔女轉頭找鬧鐘，趁殘影散開補一發火印。',
+    reply: '「哪一個我把鬧鐘設成上課鈴？那是犯法的吧？」',
     matches: ({ material, soundSource }, effect) => material === 'metal' || soundSource || effect === 'lure',
   },
   flood: {
     phases: ['tide-cue', 'windup', 'counter'],
     spells: ['lightning', 'fire', 'water'],
     fx: 'lure',
-    title: '倒影改道',
-    detail: '水霧打散倒影。司書追著錯側出手，本體浸在水裡。',
-    reply: '「那邊才是我的倒影……等等，這具也是？」',
+    title: '組員已離線',
+    detail: '水霧抹掉倒影，魔女打向空位。趁本體浸濕接雷印，或用這輪能命中的法術。',
+    reply: '「你把他們都弄離線了？太好了，報告又只剩我做。」',
     matches: (traits, effect, kind) => kind === 'steam_douse',
   },
   mirror: {
     phases: ['windup', 'counter'],
     spells: ['stone', 'lightning', 'water'],
     fx: 'reflect',
-    title: '鏡殼露縫',
-    detail: '實物截住鏡光。守衛回身護住鏡面，背後的接縫暴露了。',
-    reply: '「它從來不讓我照自己的背面……你在那裡看見了誰？」',
+    title: '補光中斷',
+    detail: '實物截住補光，鏡牆露出接縫。用石印敲開它。',
+    reply: '「請先把補光裝回去。等等……牆後面的是我嗎？」',
     matches: ({ opaque }, effect) => effect === 'reflect' || effect === 'veil' && opaque,
   },
   archive: {
     phases: ['sidestep-cue', 'sidestep'],
     spells: ['wind'],
     fx: 'veil',
-    title: '抓擊改為驗物',
-    detail: '歸物者認出貼身物的溫度，收回抓擊，攤開手掌驗物。',
-    reply: '「等一下。清冊說這件東西已經被領走了……你手上怎麼還有原件？」',
+    title: '抓擊改為驗件',
+    detail: '使魔收手查驗貼身物。用風印切開牠掌心的受理印記。',
+    reply: '「正本一件，影本零件。請稍等，我先影印一下你。」',
     matches: ({ personalItem }) => personalItem,
   },
 };
@@ -82,8 +82,7 @@ export function itemTactic(chapter, effect, item, spec) {
 }
 
 /**
- * Derive tactical consumable parameters from AI-analyzed object traits & consumableKind.
- * Real-world scanned objects become 2-charge tactical alchemy consumables!
+ * Set the combat effects of a scanned item from its recognized traits and use.
  */
 export function consumableSpec(item = {}, chapter = {}) {
   const traits = itemTraits(item);
@@ -105,7 +104,7 @@ export function consumableSpec(item = {}, chapter = {}) {
     ? Math.max(0, Math.min(40, Math.round(item.consumableHeal)))
     : null;
 
-  const baseName = item.objectName || '實物遺器';
+  const baseName = item.objectName || '臨時魔杖';
 
   switch (kind) {
     case 'steam_douse':
@@ -159,7 +158,7 @@ export function consumableSpec(item = {}, chapter = {}) {
         stunMs: 1850,
         fxKind: 'reflect',
         badge: '偏轉攻擊・打斷',
-        actionLabel: item.consumableSummary || `用「${baseName}」偏轉守衛的攻擊`,
+        actionLabel: item.consumableSummary || `用「${baseName}」偏轉敵人的攻擊`,
       };
   }
 }
