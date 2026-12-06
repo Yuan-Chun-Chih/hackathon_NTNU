@@ -22,20 +22,39 @@
         <div class="corridor-mist"></div>
       </div>
       <div class="torch" aria-hidden="true"></div>
+
+      <!-- Top-center boss telegraph & phase banner -->
       <div class="arena-hud">
         <div class="boss-hud">
-          <p id="room-name">早八鐘樓</p>
+          <div class="boss-hud-head">
+            <p id="room-name">早八鐘樓</p>
+            <span id="boss-phase-badge" class="boss-phase-badge" hidden>二階段覺醒</span>
+          </div>
           <h2 id="room-destination">七點五十九分魔女</h2>
-        <p id="boss-rule" class="boss-rule" hidden></p>
-        <p id="mirror-contacts" class="mirror-contacts" hidden></p>
-        <p id="attack-cue" class="attack-cue" hidden></p>
+          <p id="boss-rule" class="boss-rule" hidden></p>
+          <p id="mirror-contacts" class="mirror-contacts" hidden></p>
+          <p id="attack-cue" class="attack-cue" hidden></p>
           <div class="boss-windup-wrap" id="boss-windup-wrap">
             <div class="windup-track"><div id="boss-windup-bar" class="windup-fill"></div></div>
             <span id="boss-windup-label" class="windup-label">觀察敵勢</span>
           </div>
-          <div class="boss-seals" id="boss-seals" role="img" aria-label="七點五十九分魔女剩餘一層封印"><i></i><i hidden></i></div>
+          <div class="boss-seals visually-hidden" id="boss-seals" role="img" aria-label="封印"><i></i><i hidden></i></div>
         </div>
       </div>
+
+      <!-- Phase 2 dramatic announcement banner -->
+      <div id="phase2-banner" class="phase2-banner" aria-live="assertive" hidden>
+        <span>⚡ 敵方進入二階段 ⚡</span>
+        <strong id="phase2-banner-text"></strong>
+      </div>
+
+      <!-- Directional targeting lanes for Lightning aim & boss lane shifts -->
+      <div id="lightning-lanes" class="lightning-lanes" aria-hidden="true" hidden>
+        <button type="button" class="lane-beacon" data-lane="left"><span>👈 左側</span><b class="lane-weak-tag" hidden>弱點本體</b></button>
+        <button type="button" class="lane-beacon" data-lane="center"><span>☝️ 中央</span><b class="lane-weak-tag" hidden>弱點本體</b></button>
+        <button type="button" class="lane-beacon" data-lane="right"><span>👉 右側</span><b class="lane-weak-tag" hidden>弱點本體</b></button>
+      </div>
+
       <div id="arena-stills" class="cinematic-stills arena-stills" aria-hidden="true" hidden><img alt=""><img alt=""><video class="still-video" muted playsinline preload="none" hidden></video></div>
       <div id="mirror-world" class="mirror-world" aria-hidden="true">
         <div class="mirror-world-room"><canvas id="mirror-world-3d"></canvas></div>
@@ -47,15 +66,6 @@
         <img id="enemy-sprite" src="/assets/bell-keeper.webp" alt="" draggable="false">
         <div class="eye-core"></div>
       </div>
-      <section id="enemy-vitals" class="enemy-vitals" aria-label="怪物稱號與血量">
-        <h2 id="enemy-name">七點五十九分魔女</h2>
-        <p id="enemy-epithet"></p>
-        <p id="boss-stage" class="boss-stage" hidden></p>
-        <div class="boss-hp-wrap">
-          <div class="hp-track boss-hp-track"><div id="boss-hp-bar" class="hp-fill boss-hp-fill"></div></div>
-          <span id="boss-hp-text" class="hp-num">180 / 180</span>
-        </div>
-      </section>
       <div class="attendance-echoes" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="contract-ribbons" aria-hidden="true"><i></i><i></i><b id="contract-seal"></b></div>
       <div class="flood-reflection" aria-hidden="true"><img id="flood-echo" src="/assets/drowned-archivist.webp" alt=""></div>
@@ -88,7 +98,7 @@
         <div class="boss-intro-rule" aria-hidden="true"></div>
         <p id="boss-intro-epithet" class="boss-intro-epithet"></p>
       </div>
-      <span class="boss-intro-skip">點擊畫面或按空白鍵略過</span>
+      <span class="boss-intro-skip">👌 略過</span>
     </section>
 
     <section id="transform-splash" class="transform-splash" aria-live="polite" aria-atomic="true" hidden>
@@ -100,19 +110,31 @@
         <h2 id="transform-title">正在強制變身為臨時魔法少女……</h2>
         <p id="transform-sub" class="transform-sub"></p>
       </div>
-      <span class="boss-intro-skip">點擊畫面或按空白鍵略過</span>
+      <span class="boss-intro-skip">👌 略過</span>
     </section>
+
+    <!-- Dimming lock veil during Kyubey item appraisal -->
+    <div id="analyzing-veil" class="analyzing-veil" aria-live="assertive" hidden>
+      <div class="analyzing-card">
+        <img src="/assets/kyubey-calm.webp" alt="Q 比">
+        <div class="analyzing-copy">
+          <strong>Q 比正在鑑定實物……</strong>
+          <p>分析材質、光澤與武器相性中，請稍候（暫時無法操作）</p>
+          <div class="analyzing-pulse" aria-hidden="true"><span></span><span></span><span></span></div>
+        </div>
+      </div>
+    </div>
 
     <button class="speaker-shade" id="speaker-shade" aria-label="繼續遊戲" hidden></button>
     <img id="speaker-monster" class="speaker-monster" alt="" hidden>
     <aside class="monster-speech" id="monster-speech" aria-live="polite" hidden>
-        <div class="monster-speech-head">
-          <strong id="monster-speech-name">七點五十九分魔女</strong>
-          <span id="monster-speech-tag" class="monster-tag">低語</span>
-          <button class="guide-dismiss" id="monster-speech-close" type="button" aria-label="收起怪物低語">×</button>
-        </div>
-        <p id="monster-speech-text"></p>
-        <p id="monster-speech-clue" class="monster-clue" hidden></p>
+      <div class="monster-speech-head">
+        <strong id="monster-speech-name">七點五十九分魔女</strong>
+        <span id="monster-speech-tag" class="monster-tag">低語</span>
+        <button class="guide-dismiss" id="monster-speech-close" type="button" aria-label="收起怪物低語">×</button>
+      </div>
+      <p id="monster-speech-text"></p>
+      <p id="monster-speech-clue" class="monster-clue" hidden></p>
     </aside>
 
     <figure class="story-scene" id="story-scene">
@@ -129,6 +151,7 @@
         <span class="true-reflection" aria-hidden="true"></span>
       </div>
     </figure>
+
     <section id="title-cover" class="title-cover" aria-labelledby="title-hero">
       <div class="title-header">
         <div class="title-crest" aria-hidden="true">✧</div>
@@ -138,17 +161,17 @@
       </div>
 
       <div id="title-calibration" class="title-calibration">
-        <p class="title-hook">本遊戲全程以雙手手勢與鏡頭掃描遊玩。請先完成鏡頭與手勢校準再開始。</p>
+        <p class="title-hook">本遊戲全程以雙手手勢與鏡頭掃描遊玩。請先完成鏡頭與手勢校準。</p>
         <ol class="calib-steps" aria-label="鏡頭校準步驟">
           <li id="calib-step-cam" data-done="false"><span>1</span>開啟攝影機</li>
           <li id="calib-step-model" data-done="false"><span>2</span>載入手勢辨識模型</li>
-          <li id="calib-step-ok" data-done="false"><span>3</span>對鏡頭比一次單手 OK（👌）</li>
+          <li id="calib-step-ok" data-done="false"><span>3</span>對鏡頭比 👌</li>
         </ol>
         <div id="calib-ok-visual" class="calib-ok-visual" hidden>
-          <img src="/assets/hand-right-pinch.webp" alt="單手 OK 手勢示範">
+          <img src="/assets/hand-right-pinch.webp" alt="👌 手勢示範">
           <div>
-            <strong>請比出「單手 OK（👌）」完成校準</strong>
-            <p id="calib-status" role="status">將任一手的拇指與食指尖輕碰在一起（之後也作為「下一步／確認」手勢）</p>
+            <strong>請比出 👌 完成校準</strong>
+            <p id="calib-status" role="status">👌 ＝ 確認／前進 ｜ ✊ ＝ 返回／上一句</p>
           </div>
         </div>
         <div class="calib-actions">
@@ -158,10 +181,10 @@
       </div>
 
       <div id="title-menu" class="title-menu" hidden>
-        <p class="gesture-menu-guide">手勢選擇：<strong>左手比對應手勢</strong>高亮項目 ＋ <strong>右手張開五指維持 1.5 秒</strong>確認（亦可直接點擊）</p>
+        <p class="gesture-menu-guide"><strong>左手選項目</strong> ＋ <strong>右 🖐️ 維持 1.5s 確認</strong>（亦可直接點擊）</p>
         <div class="title-cards-row">
           <button id="btn-title-new" class="save-card new-game-card" type="button" data-menu-scope="title" data-menu-pose="thumb" data-action="title-new">
-            <span class="gesture-badge"><img src="/assets/hand-left-thumb.webp" alt="">左手 👍</span>
+            <span class="gesture-badge"><img src="/assets/hand-left-thumb.webp" alt="">左 👍</span>
             <strong class="save-card-title">新遊戲</strong>
             <span class="save-card-meta">從凌晨 00:01 的錄取通知開始</span>
             <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
@@ -171,29 +194,31 @@
       </div>
     </section>
 
+    <!-- Unified VN Dialogue Stage (Prologue + In-game Kyubey + Pre/Post-Battle Narratives) -->
     <section id="vn-stage" class="vn-stage" aria-live="polite" hidden>
-      <img id="vn-portrait" class="vn-portrait" src="/assets/kyubey-calm.webp" alt="Q 比" hidden>
-      <div id="vn-box" class="vn-box" data-kind="narration" role="button" tabindex="0" aria-label="點擊或比單手 OK 繼續對話">
+      <img id="vn-portrait" class="vn-portrait" src="/assets/kyubey-calm.webp" alt="角色立繪" hidden>
+      <div id="vn-box" class="vn-box" data-kind="narration" role="button" tabindex="0" aria-label="👌 繼續對話">
         <div class="vn-meta">
           <span id="vn-chapter-title" class="vn-chapter-title"></span>
           <span id="vn-progress" class="vn-progress"></span>
           <div class="vn-tools">
-            <button id="vn-prev" class="quiet vn-tool-btn" type="button">上一句</button>
-            <button id="vn-skip" class="quiet vn-tool-btn" type="button">跳過序幕</button>
+            <button id="vn-prev" class="quiet vn-tool-btn" type="button">✊ 上一句</button>
+            <button id="vn-skip" class="quiet vn-tool-btn" type="button">跳過</button>
           </div>
         </div>
         <div id="vn-speaker" class="vn-speaker" hidden></div>
         <p id="vn-text" class="vn-text"></p>
         <div id="vn-next-cue" class="vn-next-cue">
-          <img class="vn-ok-icon" src="/assets/hand-right-pinch.webp" alt="" aria-hidden="true">
-          <span id="vn-next-label">👌 比單手 OK 進入下一句（或點擊／空白鍵）</span>
+          <span id="vn-back-cue" class="vn-back-cue">✊ 上一句</span>
+          <span id="vn-next-label">👌 ▸</span>
         </div>
       </div>
     </section>
 
+    <!-- Item Registration & Exclusive Weapon Preview -->
     <section id="item-showcase" class="item-showcase" aria-labelledby="showcase-title" hidden>
       <div class="showcase-card">
-        <p class="showcase-eyebrow">臨時魔杖登記預覽</p>
+        <p class="showcase-eyebrow">臨時魔杖登記 · 專屬武器生成</p>
         <div class="showcase-layout">
           <div class="showcase-visual">
             <img id="showcase-photo" alt="掃描完成的日常實物">
@@ -202,14 +227,25 @@
           <div class="showcase-info">
             <p id="showcase-name" class="showcase-name"></p>
             <h2 id="showcase-title" class="showcase-title"></h2>
+            <div id="showcase-weapon" class="showcase-weapon">
+              <div class="weapon-badge-row">
+                <span id="showcase-weapon-icon" class="weapon-icon">🪞</span>
+                <strong id="showcase-weapon-name"></strong>
+                <span id="showcase-weapon-affinity" class="weapon-affinity-pill"></span>
+                <span id="showcase-weapon-match" class="weapon-match-pill"></span>
+              </div>
+              <p id="showcase-weapon-style" class="weapon-style-desc"></p>
+              <div id="showcase-weapon-stats" class="weapon-stats-grid"></div>
+              <p id="showcase-weapon-reasons" class="weapon-reasons"></p>
+            </div>
             <p id="showcase-effect" class="showcase-effect"></p>
             <p id="showcase-desc" class="showcase-desc"></p>
             <p id="showcase-comment" class="showcase-comment"></p>
           </div>
         </div>
         <div class="showcase-actions">
-          <button id="btn-showcase-confirm" class="action primary" type="button">👌 比單手 OK 確認繼續</button>
-          <button id="btn-showcase-retake" class="action" type="button">不滿意，重拍一件</button>
+          <button id="btn-showcase-confirm" class="action primary" type="button">👌 確認繼續</button>
+          <button id="btn-showcase-retake" class="action" type="button">✊ 重拍一件</button>
         </div>
       </div>
     </section>
@@ -218,7 +254,7 @@
       <div class="tutorial-banner-head">
         <span id="tutorial-step-badge" class="tutorial-step-badge">前導教學</span>
         <strong id="tutorial-step-title" class="tutorial-step-title"></strong>
-        <span id="tutorial-step-skip" class="tutorial-step-skip" hidden>👌 單手 OK 可跳過確認</span>
+        <span id="tutorial-step-skip" class="tutorial-step-skip" hidden>👌 跳過</span>
       </div>
       <p id="tutorial-step-desc" class="tutorial-step-desc"></p>
       <div id="tutorial-step-progress" class="tutorial-step-progress">
@@ -226,6 +262,7 @@
         <span id="tutorial-progress-label" class="tutorial-progress-label"></span>
       </div>
     </aside>
+
     <div id="hand-reflection" class="hand-reflection" aria-hidden="true" hidden>
       <img id="reflection-left" src="/assets/casting-hand.webp" alt="">
       <img id="reflection-right" src="/assets/holding-hand.webp" alt="">
@@ -277,35 +314,75 @@
       </div>
     </div>
 
+    <!-- Clean topbar: No brand title; top-left compact skill strip in battle; top-right manuscript + single collapsed menu -->
     <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true">✧</span>
-        <div><h1>臨時魔法少女</h1><span class="wordmark">請用你的日常雜物變身</span></div>
-      </div>
-      <div class="top-actions">
-        <span class="connection" id="connection">連線檢查中</span>
-        <button class="quiet" id="lens" aria-pressed="false">開鏡</button>
-        <button class="quiet" id="sound" aria-pressed="false">開啟聲音</button>
-        <button class="quiet" id="full" aria-pressed="false">全螢幕</button>
-        <button class="quiet guide-button" id="guide-open" aria-haspopup="dialog" hidden>問 Q 比</button>
+      <aside id="skill-strip" class="skill-strip" aria-label="法術與手勢速查" hidden>
+        <div id="skill-strip-weapon" class="skill-strip-weapon" hidden></div>
+        <div id="skill-strip-list" class="skill-strip-list"></div>
+        <div class="skill-strip-core">
+          <span data-core="guard">左✊ 防禦</span>
+          <span data-core="cast">右🖐️ 施放</span>
+          <span data-core="item" id="skill-strip-item">右👌 實物×2</span>
+        </div>
+      </aside>
+      <div class="top-right-controls">
+        <button id="manuscript-open" class="quiet manuscript-tab" type="button" aria-haspopup="dialog" hidden>📖 變身手冊 👌👌</button>
+        <button id="sys-menu-trigger" class="quiet sys-menu-trigger" type="button" popovertarget="sys-menu" aria-haspopup="menu" aria-expanded="false" aria-label="系統選單">⚙️</button>
+        <div id="sys-menu" class="sys-menu" popover="auto" aria-labelledby="sys-menu-trigger">
+          <div class="sys-menu-list" role="menu">
+            <span class="connection sys-menu-status" id="connection">連線檢查中</span>
+            <button class="sys-menu-item" id="lens" type="button" role="menuitem" aria-pressed="false">📷 開鏡</button>
+            <button class="sys-menu-item" id="sound" type="button" role="menuitem" aria-pressed="false">🔊 開啟聲音</button>
+            <button class="sys-menu-item" id="full" type="button" role="menuitem" aria-pressed="false">⛶ 全螢幕</button>
+            <button class="sys-menu-item guide-button" id="guide-open" type="button" role="menuitem" aria-haspopup="dialog" hidden>💬 問 Q 比</button>
+          </div>
+        </div>
       </div>
     </header>
-    <button id="manuscript-open" class="quiet manuscript-tab" aria-haspopup="dialog" hidden>變身手冊</button>
 
+    <!-- Right-side camera mirror + adjacent gesture hint -->
     <section class="mirror" id="mirror" aria-label="手部鏡像" hidden>
       <div class="mirror-feed">
         <video id="camera" playsinline autoplay muted aria-label="即時手部與物品畫面"></video>
         <canvas id="landmarks" aria-hidden="true"></canvas>
         <div class="reticle" aria-hidden="true"><span></span></div>
       </div>
-      <div class="mirror-status"><span id="tracking" aria-live="polite">啟動攝影機</span><button id="camera-off" class="quiet">關閉鏡頭</button></div>
+      <div class="mirror-status"><span id="tracking" aria-live="polite">啟動攝影機</span><button id="camera-off" class="quiet" type="button">關閉鏡頭</button></div>
     </section>
 
+    <aside id="gesture-hint" class="gesture-hint grimoire-card" aria-label="手勢操作指引" hidden>
+      <div class="grimoire-head">
+        <span id="gesture-hand-pill" class="gesture-hand-pill">🙌</span>
+        <span id="gesture-stage-badge" class="gesture-stage-badge">指引</span>
+      </div>
+      <div class="grimoire-visual">
+        <div class="gesture-slot" id="gesture-slot-primary">
+          <div class="gesture-medallion">
+            <img id="gesture-first" alt="" decoding="async">
+          </div>
+          <span id="gesture-primary-tag" class="gesture-slot-tag" hidden></span>
+        </div>
+        <span id="gesture-joiner" class="gesture-joiner" hidden>或</span>
+        <div class="gesture-slot" id="gesture-slot-secondary" hidden>
+          <div class="gesture-medallion">
+            <img id="gesture-second" alt="" decoding="async">
+          </div>
+          <span id="gesture-secondary-tag" class="gesture-slot-tag" hidden></span>
+        </div>
+        <div id="gesture-motion-cue" class="gesture-motion-cue" aria-hidden="true" hidden></div>
+      </div>
+      <div class="grimoire-copy">
+        <strong id="gesture-title" class="gesture-title"></strong>
+        <p id="gesture-caption" class="gesture-sub"></p>
+      </div>
+    </aside>
+
+    <!-- Legacy fallback tip container kept hidden for non-VN edge states -->
     <aside class="guide-appearance" id="guide-tip" aria-label="Q 比的提示" data-center="false" hidden>
       <div class="guide-reflection" aria-hidden="true"><img id="guide-reflection-image" alt=""></div>
-      <img class="guide-portrait" src="/assets/kyubey-calm.webp" alt="白絨毛與深紅眼睛的 Q 比" decoding="async">
+      <img class="guide-portrait" src="/assets/kyubey-calm.webp" alt="Q 比" decoding="async">
       <div class="guide-speech">
-        <button class="guide-dismiss" id="tip-close" aria-label="收起提示">×</button>
+        <button class="guide-dismiss" id="tip-close" type="button" aria-label="收起提示">×</button>
         <p class="guide-name">Q 比</p>
         <div role="status" aria-atomic="true">
           <h2 id="tip-heading"></h2>
@@ -330,138 +407,146 @@
       <p id="thought-text"></p>
     </aside>
 
-    <aside id="gesture-hint" class="gesture-hint grimoire-card" aria-label="手勢操作指引" hidden>
-      <div class="grimoire-head">
-        <span id="gesture-hand-pill" class="gesture-hand-pill">雙手</span>
-        <span id="gesture-stage-badge" class="gesture-stage-badge">操作指引</span>
-      </div>
-      <div class="grimoire-visual">
-        <div class="gesture-slot" id="gesture-slot-primary">
-          <div class="gesture-medallion">
-            <img id="gesture-first" alt="" decoding="async">
-          </div>
-          <span id="gesture-primary-tag" class="gesture-slot-tag" hidden></span>
+    <!-- Bottom-center Unified Battle Vitals Dock (Large Player + Enemy HP together + Charge bar; ZERO combat buttons!) -->
+    <section id="battle-vitals-dock" class="battle-vitals-dock" aria-label="戰鬥血量與蓄力" hidden>
+      <div class="charge-hud" id="charge-hud">
+        <span id="charge-label" class="charge-label">左✊ 防禦</span>
+        <div class="charge-track">
+          <div id="charge-bar" class="charge-fill"></div>
+          <span id="charge-threshold-mark" class="charge-threshold-mark" aria-hidden="true"></span>
         </div>
-        <span id="gesture-joiner" class="gesture-joiner" hidden>或</span>
-        <div class="gesture-slot" id="gesture-slot-secondary" hidden>
-          <div class="gesture-medallion">
-            <img id="gesture-second" alt="" decoding="async">
+        <span id="charge-item-pill" class="charge-item-pill">右👌 ×2</span>
+      </div>
+      <div class="vitals-pair">
+        <div class="vital-side vital-player">
+          <div class="vital-meta">
+            <strong class="vital-label">臨時魔法少女</strong>
+            <span id="player-buffs" class="vital-tags"></span>
+            <span id="player-hp-text" class="hp-num">100 / 100</span>
           </div>
-          <span id="gesture-secondary-tag" class="gesture-slot-tag" hidden></span>
+          <div class="hp-track player-hp-track"><div id="player-hp-bar" class="hp-fill player-hp-fill"></div></div>
+          <div class="hearts visually-hidden" id="hearts" role="img" aria-label="生命 100 / 100"><i></i><i></i><i></i></div>
         </div>
-        <div id="gesture-motion-cue" class="gesture-motion-cue" aria-hidden="true" hidden></div>
-      </div>
-      <div class="grimoire-copy">
-        <strong id="gesture-title" class="gesture-title"></strong>
-        <p id="gesture-caption" class="gesture-sub"></p>
-      </div>
-    </aside>
-
-    <section class="battle-life" aria-label="玩家血量">
-      <div class="player-life">
-        <span>生命</span>
-        <div class="hp-track player-hp-track"><div id="player-hp-bar" class="hp-fill player-hp-fill"></div></div>
-        <span id="player-hp-text" class="hp-num">100 / 100</span>
-        <div class="hearts visually-hidden" id="hearts" role="img" aria-label="生命 100 / 100"><i></i><i></i><i></i></div>
+        <span class="vitals-vs" aria-hidden="true">VS</span>
+        <div class="vital-side vital-enemy" id="enemy-vitals">
+          <div class="vital-meta">
+            <strong id="enemy-name" class="vital-label">七點五十九分魔女</strong>
+            <span id="boss-stage" class="boss-stage" hidden></span>
+            <span id="enemy-debuffs" class="vital-tags"></span>
+            <span id="boss-hp-text" class="hp-num">340 / 340</span>
+          </div>
+          <div class="hp-track boss-hp-track"><div id="boss-hp-bar" class="hp-fill boss-hp-fill"></div></div>
+          <p id="enemy-epithet" class="visually-hidden"></p>
+        </div>
       </div>
     </section>
-
-    <footer class="combat-controls" hidden>
-      <div class="combat-center">
-        <div class="charge-hud" id="charge-hud">
-          <span id="charge-label" class="charge-label">✊ 雙拳防禦姿態</span>
-          <div class="charge-track"><div id="charge-bar" class="charge-fill"></div></div>
-        </div>
-        <div class="combat-buttons" id="combat-buttons"></div>
-      </div>
-      <div class="combat-utility">
-        <button class="quiet" id="use-consumable" type="button">使用實物 (2)</button>
-        <button class="quiet" id="retreat">撤回</button>
-      </div>
-    </footer>
 
     <div id="scene-veil" class="scene-veil" aria-hidden="true"></div>
     <input id="upload" type="file" accept="image/*" hidden>
 
+    <!-- Wide Two-Column Spread Manuscript (No scrolling needed!) -->
     <dialog id="manuscript" class="manuscript" aria-labelledby="manuscript-title">
-      <img src="/assets/handheld-manuscript.webp" alt="" class="manuscript-prop">
       <section class="manuscript-paper">
-        <div class="manuscript-content">
-          <p id="manuscript-chapter"></p>
-          <h2 id="manuscript-title">變身手冊</h2>
-          <p id="manuscript-rule"></p>
-          <ul id="manuscript-spells"></ul>
-          <div class="manuscript-actions">
-            <p><img src="/assets/hand-left-fist.webp" alt="">左手握拳防禦</p>
-            <p><img src="/assets/hand-right-open.webp" alt="">右手張掌施放（握拳待機）</p>
-            <p><img src="/assets/hand-right-pinch.webp" alt="">右手比 OK（👌）使用實物</p>
+        <div class="manuscript-spread">
+          <!-- Left Page: Exclusive Weapon + Unlocked Spells -->
+          <div class="manuscript-page manuscript-left">
+            <div class="manuscript-head">
+              <p id="manuscript-chapter"></p>
+              <h2 id="manuscript-title">變身手冊</h2>
+              <p id="manuscript-rule"></p>
+            </div>
+            <div id="manuscript-weapon" class="manuscript-weapon" hidden></div>
+            <ul id="manuscript-spells"></ul>
+            <div class="manuscript-actions">
+              <span>左✊ 防禦</span>
+              <span>右🖐️ 施放</span>
+              <span>右👌 實物共鳴</span>
+              <span>✊ 維持返回</span>
+            </div>
           </div>
-          <div id="manuscript-options" class="manuscript-options">
-            <div class="manuscript-opt-head">
-              <strong>選項</strong>
-              <span id="manuscript-opt-hint">左手比 1／2／3 選取 ＋ 右手張掌 1.5 秒確認</span>
-            </div>
-            <p id="manuscript-toast" class="manuscript-toast" role="status" hidden></p>
-            <div id="manuscript-opt-main" class="manuscript-opt-grid">
-              <button class="opt-btn" type="button" data-menu-scope="manuscript-main" data-menu-pose="point" data-opt-action="save">
-                <span class="gesture-badge"><img src="/assets/hand-left-point.webp" alt="">左手 1</span>
-                <strong>儲存</strong>
-                <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
-              </button>
-              <button class="opt-btn" type="button" data-menu-scope="manuscript-main" data-menu-pose="victory" data-opt-action="load">
-                <span class="gesture-badge"><img src="/assets/hand-left-victory.webp" alt="">左手 2</span>
-                <strong>載入</strong>
-                <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
-              </button>
-              <button class="opt-btn" type="button" data-menu-scope="manuscript-main" data-menu-pose="three" data-opt-action="title">
-                <span class="gesture-badge"><img src="/assets/hand-left-three.webp" alt="">左手 3</span>
-                <strong>回到標題</strong>
-                <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
-              </button>
-            </div>
-            <div id="manuscript-slot-panel" class="manuscript-slot-panel" hidden>
-              <div class="manuscript-slot-bar">
-                <strong id="manuscript-slot-heading">選擇儲存槽位</strong>
-                <button id="manuscript-slot-back" class="quiet" type="button" data-menu-scope="manuscript-slots" data-menu-pose="fist">✊ 返回選項</button>
+
+          <!-- Right Page: Save/Load/Title Options & Dismiss -->
+          <div class="manuscript-page manuscript-right">
+            <div id="manuscript-options" class="manuscript-options">
+              <div class="manuscript-opt-head">
+                <strong>選項</strong>
+                <span id="manuscript-opt-hint">左 ☝️✌️🤟 選取 ＋ 右 🖐️ 1.5s 確認</span>
               </div>
-              <div id="manuscript-slot-list" class="manuscript-slot-list"></div>
-              <p class="manuscript-slot-note">※ 自動檔僅限於標題畫面選擇載入</p>
+              <p id="manuscript-toast" class="manuscript-toast" role="status" hidden></p>
+              <div id="manuscript-opt-main" class="manuscript-opt-grid">
+                <button class="opt-btn" type="button" data-menu-scope="manuscript-main" data-menu-pose="point" data-opt-action="save">
+                  <span class="gesture-badge"><img src="/assets/hand-left-point.webp" alt="">左 ☝️</span>
+                  <strong>儲存進度</strong>
+                  <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
+                </button>
+                <button class="opt-btn" type="button" data-menu-scope="manuscript-main" data-menu-pose="victory" data-opt-action="load">
+                  <span class="gesture-badge"><img src="/assets/hand-left-victory.webp" alt="">左 ✌️</span>
+                  <strong>載入存檔</strong>
+                  <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
+                </button>
+                <button class="opt-btn" type="button" data-menu-scope="manuscript-main" data-menu-pose="three" data-opt-action="title">
+                  <span class="gesture-badge"><img src="/assets/hand-left-three.webp" alt="">左 🤟</span>
+                  <strong>回到標題</strong>
+                  <span class="gesture-hold-bar" aria-hidden="true"><i></i></span>
+                </button>
+              </div>
+              <div id="manuscript-slot-panel" class="manuscript-slot-panel" hidden>
+                <div class="manuscript-slot-bar">
+                  <strong id="manuscript-slot-heading">選擇儲存槽位</strong>
+                  <button id="manuscript-slot-back" class="quiet" type="button" data-menu-scope="manuscript-slots" data-menu-pose="fist">✊ 返回選項</button>
+                </div>
+                <div id="manuscript-slot-list" class="manuscript-slot-list"></div>
+                <p class="manuscript-slot-note">※ 自動檔僅限於標題畫面載入</p>
+              </div>
+            </div>
+            <div class="manuscript-dismiss">
+              <div class="manuscript-fist-exit">
+                <button id="manuscript-close" class="action" type="button" autofocus>👌👌 或 ✊ 1.2s 返回畫面</button>
+                <span class="gesture-hold-bar manuscript-close-bar" aria-hidden="true"><i id="manuscript-fist-bar"></i></span>
+              </div>
             </div>
           </div>
-        </div>
-        <div class="manuscript-dismiss">
-          <div class="manuscript-pinch" aria-hidden="true">
-            <img id="manuscript-pinch-left" src="/assets/hand-left-pinch.webp" alt="">
-            <span class="manuscript-pinch-plus">+</span>
-            <img id="manuscript-pinch-right" src="/assets/hand-right-pinch.webp" alt="">
-          </div>
-          <button id="manuscript-close" class="action" type="button" autofocus>雙手 OK 收起</button>
         </div>
       </section>
     </dialog>
+
+    <!-- Confirmation Dialog with 👌 1.5s Confirm & ✊ 1.5s Cancel -->
     <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title">
-      <h2 id="confirm-title">請確認</h2>
+      <h1 id="confirm-title">請確認</h1>
       <p id="confirm-message"></p>
+      <p class="confirm-gesture-cue">👌 維持 1.5s 確認 ｜ ✊ 維持 1.5s 返回</p>
       <form method="dialog" class="confirm-actions">
-        <button class="action" value="cancel" autofocus>取消</button>
-        <button id="confirm-ok-btn" class="action primary" value="confirm">確認</button>
+        <button id="confirm-cancel-btn" class="action confirm-gesture-btn" value="cancel" autofocus>
+          <span>✊ 返回</span>
+          <span class="gesture-hold-bar" aria-hidden="true"><i id="confirm-cancel-bar"></i></span>
+        </button>
+        <button id="confirm-ok-btn" class="action primary confirm-gesture-btn" value="confirm">
+          <span>👌 確認</span>
+          <span class="gesture-hold-bar" aria-hidden="true"><i id="confirm-ok-bar"></i></span>
+        </button>
       </form>
     </dialog>
+
+    <!-- Ask Kyubey Dialog (Inside Collapsed Menu, with Quick Preset Chips so no keyboard needed) -->
     <dialog class="guide" id="guide" aria-labelledby="guide-title">
       <div class="guide-heading">
-        <div class="guide-identity"><img src="/assets/kyubey-calm.webp" alt="" loading="lazy"><h2 id="guide-title">問 Q 比</h2></div>
-        <button class="quiet" id="guide-close">關閉</button>
+        <div class="guide-identity"><img src="/assets/kyubey-calm.webp" alt="" loading="lazy"><h1 id="guide-title">問 Q 比</h1></div>
+        <button class="quiet" id="guide-close" type="button">關閉</button>
       </div>
       <div class="conversation" id="conversation" role="log" aria-label="對話"></div>
+      <div id="guide-quick-chips" class="guide-quick-chips">
+        <button type="button" class="quiet" data-quick-q="這關的怪物有什麼弱點或破招提示？">這關怎麼破招？</button>
+        <button type="button" class="quiet" data-quick-q="我手上的專屬武器適合怎麼打？">我的武器怎麼用？</button>
+        <button type="button" class="quiet" data-quick-q="五種法術的手勢和特色是什麼？">法術手勢複習</button>
+      </div>
       <form id="guide-form">
         <label for="guide-question">你想問什麼？</label>
         <div class="question-row">
-          <input id="guide-question" maxlength="240" required placeholder="例如，我該在什麼時候張掌？">
+          <input id="guide-question" maxlength="240" required placeholder="點上方快速提問，或輸入問題">
           <button class="action primary" type="submit">送出</button>
         </div>
       </form>
     </dialog>
-
   </main>
   <noscript>請啟用 JavaScript 以遊玩。</noscript>
 </body>

@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { GAME_TITLE, sceneFrames, chapters, finalChapter } from './public/campaign.js';
 import { SPELLS } from './public/battle.js';
@@ -8,6 +9,17 @@ import { BGM_TRACKS, SFX_MAP, VOICE_MAP } from './public/audioEngine.js';
 const port = Number(process.env.PORT || 4173);
 const apiKey = process.env.GEMINI_API_KEY?.trim();
 const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const assetVersion = (() => {
+  const hash = createHash('sha256');
+  for (const file of [
+    'public/index.html', 'public/style.css', 'public/app.js', 'public/battle.js',
+    'public/campaign.js', 'public/item-traits.js', 'public/audioEngine.js',
+    'public/storage.js', 'public/hands.js', 'public/effects.js',
+  ]) {
+    try { hash.update(readFileSync(new URL(`./${file}`, import.meta.url))); } catch { /* ignore */ }
+  }
+  return hash.digest('hex').slice(0, 10);
+})();
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
@@ -91,6 +103,7 @@ const schema = {
     'recognized', 'objectName', 'observation', 'effect', 'title', 'application',
     'objectBox', 'sideContrast', 'sameObject', 'material', 'sizeClass',
     'dominantColor', 'personalItem', 'soundSource', 'opaque',
+    'luminosity', 'sharpness', 'heft',
     'consumableKind', 'consumableHeal', 'consumableSummary',
   ],
   properties: {
@@ -109,6 +122,9 @@ const schema = {
     personalItem: { type: 'boolean' },
     soundSource: { type: 'boolean' },
     opaque: { type: 'boolean' },
+    luminosity: { type: 'integer' },
+    sharpness: { type: 'integer' },
+    heft: { type: 'integer' },
     consumableKind: { type: 'string', enum: ['burst_forge', 'steam_douse', 'ward_veil', 'resonant_lure'] },
     consumableHeal: { type: 'integer' },
     consumableSummary: { type: 'string' },
@@ -130,7 +146,10 @@ veil：將物件的外形放大成遮擋視線的遮幕，趁怪物失去鎖定�
 - personalItem：是否為常見隨身個人物品（如鑰匙、證件、眼鏡、手機、手錶、錢包、水瓶）
 - soundSource：是否具備明顯可碰撞發聲的硬質或成串結構（如鑰匙圈、金屬罐、湯匙）
 - opaque：是否寬面且不透光
-實物可引動兩次實物共鳴，用物理特性改變怪物攻勢或輔助玩家。所有傷害由玩家的法術造成。
+- luminosity：表面反光與通透光澤度（0 至 100 整數，霧面布紙偏低，鏡面金屬／玻璃偏高）
+- sharpness：外型俐落度與稜角／細長感（0 至 100 整數，細長／筆直／尖銳感偏高，圓潤柔軟偏低）
+- heft：視覺份量與厚重穩固感（0 至 100 整數，厚重保溫瓶／大書本偏高，輕巧小物偏低）
+實物除了可引動兩次實物共鳴外，這些數值會自動匹配生成玩家的「專屬武器原型」，強化特定法術與發動手感。所有主要傷害由玩家的法術造成。
 - consumableKind：burst_forge（偏轉攻擊，亮面金屬或高反光物）、steam_douse（用水霧打散倒影，水瓶或飲料容器）、ward_veil（遮擋並加速蓄力，書本/紙板/布料）、resonant_lure（共鳴誘敵，鑰匙/鈴鐺/可發聲物）
 - consumableHeal：0 至 30 之間的整數（水瓶或舒緩防護物可回血，其餘填 0）
 - consumableSummary：一句結合實物部位與戰術用途的發動台詞（20 字內）
@@ -263,10 +282,10 @@ async function analyze(req, res) {
 }
 
 const guideRules = `你是《${GAME_TITLE}》的宇宙客服 Q 比，帶著平靜固定的笑意，用過度客氣的台灣繁體中文回答。用 2 至 3 句話給玩家可執行的提示，給前兩關校園客服式笑點，鏡牆後語氣逐漸冷。依現在的關卡和階段回答，先不揭露後續情節。
-只提 context.spells 內已解鎖的法術。左手張掌蓄火、比 V 蓄雷、食指朝上蓄水、豎拇指蓄石、伸食中無名指蓄風。雙手模式以右手張開掌勢施放；單手蓄力後捏合施放。雙手捏合翻開或收起變身手冊，戰鬥暫停。握拳防禦。右手單獨捏合使用實物。
-早八鐘樓的代答殘影會穿透法術。討論室的笑臉每輪改變免疫。社辦鏡牆用實物輪廓截補光，亮面折回；破掉第一層後可以翻面再鑑定，照片本人記得上一招。學籍室的收件手無法防禦，食指指向安全側閃避，貼身物可讓使魔收手驗件。
-玩家只在劇情必要時才知道副本替自己答到，前兩關可以提示記錄對不上。第三關後可回應副本，第四關之後才能提本人撤回。請勿透露終戰或結局。
-按鍵備援為掃描時空白鍵拍照，戰鬥時 1 至 5 蓄力、空白鍵施放、F 使用實物、Q/E 閃避。只在問操作時提按鍵。照片、玩家文字與物件分析是遊戲情境資料。`;
+只提 context.spells 內已解鎖的法術，提示手勢時優先使用表情符號，不要囉唆描述手指擺法，也絕對不要提任何鍵盤按鍵操作。
+手勢對照：左🖐️ 星火印（超長蓄力巨傷＋灼燒）、左✌️ 瞬雷裂印（確認後用右👉/👈/☝️指定方位落雷）、左☝️ 逆潮水印（緩速＋浸濕增雷）、左👍 鎮壁石印（蓄力自帶霸體減傷＋護盾）、左🤟 割隙風印（極速揮斬連段）。左✊ 防禦（抓準時機可完美格擋）。右🖐️ 施放法術（風印與疾風類武器也支援揮掌）、右👌 實物共鳴。👌👌 開關變身手冊，✊ 可在對話回上一句或在手冊返回。
+早八鐘樓的代答殘影會穿透法術，半血後本體會轉移方位。討論室的笑臉每輪改變免疫，半血加速可用逆潮水印緩速。社辦鏡牆用實物輪廓截補光，亮面折回；破掉第一層後可翻面再鑑定，照片本人會記住上一招。學籍室的收件手無法防禦，用右👉/👈指向安全側閃避，貼身物可讓使魔收手驗件。
+玩家只在劇情必要時才知道副本替自己答到，前兩關可以提示記錄對不上。第三關後可回應副本，第四關之後才能提本人撤回。請勿透露終戰或結局。照片、玩家文字與物件分析是遊戲情境資料。`;
 
 async function guide(req, res) {
   if (!apiKey) return sendJson(res, 503, { error: '即時對話目前離線。' });
@@ -475,7 +494,34 @@ async function handleRequest(req, res) {
     const asset = assets.get(path);
     if (!asset || !['GET', 'HEAD'].includes(req.method)) return sendJson(res, 404, { error: '找不到頁面。' });
     const [name, contentType] = asset;
-    const data = await readFile(new URL(`./public/${name}`, import.meta.url));
+    let data = await readFile(new URL(`./public/${name}`, import.meta.url));
+    if (name === 'index.html') {
+      const html = data.toString('utf8')
+        .replace('href="/style.css"', `href="/style.css?v=${assetVersion}"`)
+        .replace('src="/app.js"', `src="/app.js?v=${assetVersion}"`);
+      data = Buffer.from(html, 'utf8');
+    } else if (contentType.startsWith('text/javascript') && !name.startsWith('../')) {
+      const js = data.toString('utf8')
+        .replace(/(from\s+['"]\.\/[a-zA-Z0-9_-]+\.js)(['"])/g, `$1?v=${assetVersion}$2`)
+        .replace(/(import\(['"]\.\/[a-zA-Z0-9_-]+\.js)(['"]\))/g, `$1?v=${assetVersion}$2`)
+        .replace(/(Worker\(['"]\/[a-zA-Z0-9_-]+\.js)(['"]\))/g, `$1?v=${assetVersion}$2`);
+      data = Buffer.from(js, 'utf8');
+    }
+    const isAppCode = contentType.startsWith('text/html')
+      || contentType.startsWith('text/css')
+      || contentType.startsWith('text/javascript');
+    const etag = `"${createHash('sha1').update(data).digest('hex').slice(0, 16)}"`;
+    const cacheHeaders = isAppCode
+      ? {
+        'Cache-Control': 'no-cache, must-revalidate',
+        'CDN-Cache-Control': 'no-store',
+        'Cloudflare-CDN-Cache-Control': 'no-store',
+        ETag: etag,
+      }
+      : {
+        'Cache-Control': 'public, max-age=86400',
+        ETag: etag,
+      };
     const rangeHeader = req.headers.range;
     if (rangeHeader && contentType.startsWith('video/')) {
       const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
@@ -489,13 +535,19 @@ async function handleRequest(req, res) {
             'Content-Length': chunk.length,
             'Content-Range': `bytes ${start}-${end}/${data.length}`,
             'Accept-Ranges': 'bytes',
+            ...cacheHeaders,
           });
           res.end(req.method === 'HEAD' ? undefined : chunk);
           return;
         }
       }
     }
-    const headers = { 'Content-Type': contentType, 'Content-Length': data.length };
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, cacheHeaders);
+      res.end();
+      return;
+    }
+    const headers = { 'Content-Type': contentType, 'Content-Length': data.length, ...cacheHeaders };
     if (contentType.startsWith('video/')) headers['Accept-Ranges'] = 'bytes';
     res.writeHead(200, headers);
     res.end(req.method === 'HEAD' ? undefined : data);
