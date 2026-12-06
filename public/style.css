@@ -109,29 +109,31 @@ body[data-screen="title"] .story-scene img { filter: saturate(.65) brightness(.4
 .arena-stills { z-index: 5; }
 .arena-stills img { filter: saturate(.77); }
 .transform-splash {
-  position: absolute; inset: 0; z-index: 16; display: grid; place-items: end center;
-  padding: 20px 20px clamp(46px, 8dvh, 88px); cursor: pointer; background: #0c0910; overflow: hidden;
+  position: absolute; inset: 0; z-index: 16; display: grid; align-items: start; justify-items: center;
+  padding: clamp(16px, 2.8dvh, 32px) 20px 20px; cursor: pointer; background: #0a0710; overflow: hidden;
   animation: veil-fade-in .28s ease-out both;
 }
 .transform-splash::after {
   content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
-  background: linear-gradient(180deg, rgba(16, 10, 22, 0.14), transparent 36%, rgba(12, 8, 16, 0.72) 84%, rgba(8, 5, 11, 0.92));
+  background: linear-gradient(180deg, rgba(12, 8, 18, 0.62), transparent 22%, transparent 82%, rgba(10, 7, 16, 0.56));
 }
-.transform-splash .cinematic-stills { z-index: 1; background: #0e0a14; }
+.transform-splash .cinematic-stills { z-index: 1; background: #0a0710; }
+.transform-splash .cinematic-stills img,
+.transform-splash .cinematic-stills video { object-fit: contain; }
 .transform-banner {
-  position: relative; z-index: 4; max-width: min(90vw, 560px); text-align: center; pointer-events: none;
-  padding: 12px 24px 15px; border-radius: 10px;
-  border: 1px solid rgba(255, 179, 218, 0.5);
-  background: rgba(18, 12, 24, 0.8); backdrop-filter: blur(8px);
-  box-shadow: 0 12px 34px rgba(0, 0, 0, .65), 0 0 26px rgba(255, 146, 204, .22);
+  position: relative; z-index: 4; max-width: min(88vw, 620px); text-align: center; pointer-events: none;
+  padding: 8px 22px 10px; border-radius: 999px;
+  border: 1px solid rgba(255, 179, 218, 0.45);
+  background: rgba(16, 10, 22, 0.72); backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .55), 0 0 18px rgba(255, 146, 204, .18);
 }
 .transform-kicker {
-  font-size: .74rem; letter-spacing: .18em; color: #ffc6e5; margin-bottom: 5px;
+  font-size: .68rem; letter-spacing: .16em; color: #ffc6e5; margin-bottom: 2px;
 }
 .transform-banner h2 {
-  font: bold clamp(20px, 2.6vw, 32px)/1.2 var(--serif); letter-spacing: .1em; color: #fff4fa;
+  font: bold clamp(15px, 1.7vw, 22px)/1.2 var(--serif); letter-spacing: .08em; color: #fff4fa;
 }
-.transform-sub { margin-top: 6px; font-size: .9rem; color: #f6d8a2; }
+.transform-sub { margin-top: 2px; font-size: .78rem; color: #f6d8a2; }
 .transform-splash .boss-intro-skip { z-index: 4; }
 @keyframes veil-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .story-scene::after {
@@ -1582,7 +1584,7 @@ body[data-screen="redemption"] .manuscript-tab { top: auto; bottom: max(22px, en
   filter: drop-shadow(0 0 46px #89e4f565); animation: mirror-eye-through 1.25s ease-out both;
 }
 .mirror-tear-panel {
-  position: absolute; z-index: 1; inset: -1%; background: linear-gradient(0deg, #13202b81, #0d121451), url('/assets/observatory.webp') center / cover;
+  position: absolute; z-index: 1; inset: -1%; background: linear-gradient(0deg, #13202b81, #0d121451), url('/assets/arena-mirror-clubroom.webp') center / cover;
   animation: tear-left 1.25s cubic-bezier(.5,.03,.25,1) both;
   clip-path: polygon(0 0, 53% 0, 46% 19%, 54% 30%, 44% 54%, 51% 67%, 41% 84%, 49% 100%, 0 100%);
 }

@@ -36,6 +36,13 @@ export const SFX_MAP = {
   'grab-right': 'sfx-miss.wav',
   won: 'sfx-clear.wav',
   clear: 'sfx-clear.wav',
+  papers: 'sfx-papers.wav',
+  glass: 'sfx-glass.wav',
+  'doll-snap': 'sfx-doll-snap.wav',
+  rip: 'sfx-rip.wav',
+  water: 'sfx-water.wav',
+  stone: 'sfx-stone.wav',
+  wind: 'sfx-wind.wav',
 };
 
 export const VOICE_MAP = {
@@ -43,13 +50,20 @@ export const VOICE_MAP = {
   'kyubey-shortage': 'voice/v-kyubey-shortage.wav',
   'kyubey-registered': 'voice/v-kyubey-registered.wav',
   'kyubey-boss': 'voice/v-kyubey-boss.wav',
+  'kyubey-act2': 'voice/v-kyubey-act2.wav',
+  'kyubey-act3': 'voice/v-kyubey-act3.wav',
   'kyubey-lastwords': 'voice/v-kyubey-lastwords.wav',
   'kyubey-egg': 'voice/v-kyubey-egg.wav',
   'tutorial-open': 'voice/v-tutorial-open.wav',
+  'tutorial-last': 'voice/v-tutorial-last.wav',
   'bells-open': 'voice/v-bells-open.wav',
+  'bells-last': 'voice/v-bells-last.wav',
   'flood-open': 'voice/v-flood-open.wav',
+  'flood-last': 'voice/v-flood-last.wav',
   'mirror-open': 'voice/v-mirror-open.wav',
+  'mirror-last': 'voice/v-mirror-last.wav',
   'archive-open': 'voice/v-archive-open.wav',
+  'archive-last': 'voice/v-archive-last.wav',
 };
 
 export class AbyssalAudioEngine {
@@ -77,6 +91,7 @@ export class AbyssalAudioEngine {
     this.voiceBus = null;
     this.activeVoice = null;
     this.voiceRevision = 0;
+    this.chargeNodes = null;
   }
 
   async unlock() {
@@ -159,6 +174,7 @@ export class AbyssalAudioEngine {
 
   setMuted(muted) {
     this.muted = !!muted;
+    if (this.muted) this.updateChargeHum(false);
     if (this.masterGain && this.ctx) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
@@ -346,6 +362,44 @@ export class AbyssalAudioEngine {
     };
     source.start(now);
     return true;
+  }
+
+  updateChargeHum(active, element = 'fire', progress = 0, ready = false) {
+    if (!this.ctx || !this.sfxBus) return;
+    const now = this.ctx.currentTime;
+    if (!active || this.muted || progress < 0.03) {
+      if (this.chargeNodes) {
+        this.chargeNodes.gain.gain.setTargetAtTime(0.0001, now, 0.035);
+      }
+      return;
+    }
+    if (!this.chargeNodes) {
+      const oscA = this.ctx.createOscillator();
+      const oscB = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      oscA.type = 'triangle';
+      oscB.type = 'sine';
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(750, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      oscA.connect(filter);
+      oscB.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.sfxBus);
+      oscA.start(now);
+      oscB.start(now);
+      this.chargeNodes = { oscA, oscB, filter, gain };
+    }
+    const basePitch = { fire: 220, lightning: 329.6, water: 246.9, stone: 164.8, wind: 293.7 }[element] || 220;
+    const clamped = Math.max(0, Math.min(1, progress));
+    const freqA = basePitch * (1 + clamped * 0.72);
+    const freqB = freqA * 1.498;
+    const targetGain = ready ? 0.085 : 0.032 + clamped * 0.048;
+    this.chargeNodes.oscA.frequency.setTargetAtTime(freqA, now, 0.04);
+    this.chargeNodes.oscB.frequency.setTargetAtTime(freqB, now, 0.04);
+    this.chargeNodes.filter.frequency.setTargetAtTime(620 + clamped * 1550, now, 0.05);
+    this.chargeNodes.gain.gain.setTargetAtTime(targetGain, now, 0.045);
   }
 
   getStereoLevels() {

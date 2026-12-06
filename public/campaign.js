@@ -11,6 +11,10 @@ export const sceneFrames = {
   surety: '07-kyubey-entrance',
   tear: '08-tear-the-contract',
   fullbodyTransform: '09-fullbody-transform',
+  popupReceipt: '10-popup-receipt',
+  tutorialIntro: '11-tutorial-references',
+  mirrorShatter: '12-mirror-filter-shatter',
+  kyubeyAwake: '13-kyubey-shells-awake',
 };
 export const prologue = [
   {
@@ -22,7 +26,7 @@ export const prologue = [
     ],
   },
   {
-    image: 'prologue-return-room', motion: 'right', sound: 'popup', title: '謝謝你按下同意',
+    image: 'prologue-return-room', frames: 'popupReceipt', motion: 'right', sound: 'popup', title: '謝謝你按下同意',
     lines: [
       { kind: 'narration', text: '我按了右上角的 ×。視窗不但沒有消失，反而從電腦縫裡吐出一張長長的契約收據。' },
       { kind: 'narration', text: '收據上印著我剛才隨口抱怨的那句話——願望：「找個人替我上明天的早八」。狀態：已派員。' },
@@ -63,7 +67,7 @@ export const prologue = [
     image: 'prologue-ledger', motion: 'push', sound: 'echo', meeting: true, title: '宇宙客服 Q 比',
     lines: [
       { kind: 'narration', text: '一隻白色絨毛小獸不知何時坐上書桌。牠的玻璃紅眼沒有半點反光，嘴角維持著標準客服微笑。' },
-      { kind: 'kyubey', mood: 'calm', voice: 'kyubey-welcome', text: '「與我簽訂契約，成為臨時魔法少女吧。錄取通知已讀即生效，代課人員已經出發囉。」' },
+      { kind: 'kyubey', mood: 'calm', voice: 'kyubey-welcome', text: '「和我簽訂契約，成為魔法少女吧。錄取通知已讀即生效，代課人員已經出發囉。」' },
       { kind: 'self', text: '「快把我的契約撤回！我只是抱怨早八，沒說要把整個人生交出去！」' },
       { kind: 'kyubey', mood: 'alert', text: '「依流程，必須由本人穿過結界親手撤回。不過正式魔杖目前缺貨——接下來把你手邊任何一件日常雜物舉進鏡頭，我現場幫你登記成臨時魔杖喔。」' },
     ],
@@ -72,7 +76,7 @@ export const prologue = [
 
 export const chapters = [
   {
-    id: 'tutorial', unlock: 'fire', isTutorial: true,
+    id: 'tutorial', unlock: 'fire', isTutorial: true, frames: 'tutorialIntro',
     room: '星光變身試煉場', background: 'arena-tutorial', orderLabel: '新手訓練 · 第一頁',
     enemy: '參考文獻稻草偶', epithet: '十四公尺報告的最後一頁',
     glowColor: '#d6b27a', sprite: 'tutorial-dummy', origin: [.50, .36], seals: 1, maxHp: 110, mechanic: 'tutorial',

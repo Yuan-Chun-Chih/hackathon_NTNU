@@ -18,6 +18,7 @@ const titleCover = $('#title-cover');
 const laptopPopup = $('#laptop-popup');
 const laptopPopupClose = $('#laptop-popup-close');
 const arena = $('#arena');
+const reflectedMonsterOrigin = [.50, .35];
 const enemySprite = $('#enemy-sprite');
 const enemyVitals = $('#enemy-vitals');
 const combatControls = $('.combat-controls');
@@ -69,6 +70,10 @@ const availableSceneVideos = new Set([
   '07-kyubey-entrance',
   '08-tear-the-contract',
   '09-fullbody-transform',
+  '10-popup-receipt',
+  '11-tutorial-references',
+  '12-mirror-filter-shatter',
+  '13-kyubey-shells-awake',
 ]);
 let endingEggTimer;
 let endingVanishTimer;
@@ -253,9 +258,9 @@ const SOUND_ALIAS = {
   'cast-lightning': 'reflect',
   'interrupt-fire': 'forge',
   'interrupt-lightning': 'reforge',
-  'cast-water': 'veil', 'interrupt-water': 'veil',
-  'cast-stone': 'reflect', 'interrupt-stone': 'forge',
-  'cast-wind': 'evade', 'interrupt-wind': 'evade', resist: 'veil',
+  'cast-water': 'water', 'interrupt-water': 'water',
+  'cast-stone': 'stone', 'interrupt-stone': 'stone',
+  'cast-wind': 'wind', 'interrupt-wind': 'wind', resist: 'veil',
   guard: 'veil',
   staggered: 'veil',
   consumable: 'forge',
@@ -332,6 +337,7 @@ function focusSpeaker(speaker, length) {
   if (game.dataset.speaker === 'monster' && speaker !== 'monster') hideMonsterSpeech();
   clearTimeout(speakerTimer);
   game.dataset.speaker = speaker;
+  audio.updateChargeHum(false);
   speakerShade.hidden = false;
   speakerMonster.hidden = speaker !== 'monster';
   positionSpeaker();
@@ -554,7 +560,7 @@ function resumeBattleFromSnapshot(battleSnap) {
     $('#enemy-name').textContent = reflected ? chapter.secondName : chapter.enemy;
     $('#enemy-epithet').textContent = reflected ? '大頭貼認證通過' : chapter.epithet || '';
     $('.monster').dataset.reflected = String(reflected);
-    setMonsterOrigin(reflected ? [.51, .19] : chapter.origin);
+    setMonsterOrigin(reflected ? reflectedMonsterOrigin : chapter.origin);
   }
   const { resonant, personal, mirrorReflector } = battle.bonuses;
   arena.dataset.weakness = resonant ? 'resonant' : personal ? 'personal' : mirrorReflector ? 'mirror' : '';
@@ -831,6 +837,7 @@ function openManuscript(lesson = null) {
   pointLock.update(null, 0);
   $('#aim-reticle').hidden = true;
   document.body.dataset.manuscriptOpen = 'true';
+  audio.updateChargeHum(false);
   manuscript.showModal();
   duckScore();
   if (tutorialPhase === 'manuscript-open') {
@@ -1123,51 +1130,48 @@ function startMonsterIntro(config) {
   const token = ++bossIntroToken;
   hideTip();
   dismissSpeaker();
-  if (config.frames) {
-    playBossArrival(config, token);
-    return;
-  }
   showBossShowcase(config, token);
 }
 
 function playBossArrival(config, token) {
   if (token !== bossIntroToken) return;
   mirrorTear.hidden = true;
-  const openShowcase = () => {
-    if (token !== bossIntroToken) return;
-    if (config.screenTear && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
-      document.body.dataset.intro = 'tear';
-      bossIntroPending = { phase: 'tear', token, config };
-      mirrorTear.hidden = false;
-      playSound('strike', .74);
-      bossIntroTimer = setTimeout(() => {
-        mirrorTear.hidden = true;
-        showBossShowcase(config, token);
-      }, 950);
-    } else {
-      showBossShowcase(config, token);
-    }
-  };
+  const done = () => finishMonsterIntro(token, config.onComplete);
+  if (!config.frames) {
+    document.body.dataset.intro = 'sprite';
+    bossIntroPending = { phase: 'sprite', token, config };
+    triggerMonsterEmerge();
+    if (config.sprite === finalChapter.acts.at(-1).sprite) playSound('doll-snap', .74);
+    bossIntroTimer = setTimeout(done, 790);
+    return;
+  }
   document.body.dataset.intro = 'stills';
   arenaIntroLock = true;
   bossIntroPending = { phase: 'stills', token, config };
-  playStills(arenaStills, config.frames, openShowcase);
+  if (config.frames === 'tutorialIntro') playSound('papers', .68);
+  else if (config.frames === 'mirrorShatter') playSound('glass', .76);
+  else if (config.frames === 'kyubeyAwake') playSound('doll-snap', .74);
+  if (!playStills(arenaStills, config.frames, done)) done();
 }
 
 function advanceMonsterIntro() {
   if (!bossIntroPending) return false;
   const { phase, token, config } = bossIntroPending;
-  if (phase === 'stills') {
-    clearTimeout(bossIntroTimer);
+  clearTimeout(bossIntroTimer);
+  if (phase === 'stills' || phase === 'sprite') {
     stopStills(arenaStills);
-    showBossShowcase(config, token);
-  } else if (phase === 'tear') {
-    clearTimeout(bossIntroTimer);
-    mirrorTear.hidden = true;
-    showBossShowcase(config, token);
-  } else if (phase === 'showcase' || phase === 'sprite') {
-    clearTimeout(bossIntroTimer);
     finishMonsterIntro(token, config.onComplete);
+  } else if (phase === 'tear') {
+    playBossArrival(config, token);
+  } else {
+    hideBossShowcase(true);
+    if (config.screenTear && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+      document.body.dataset.intro = 'tear';
+      bossIntroPending = { phase: 'tear', token, config };
+      mirrorTear.hidden = false;
+      playSound('glass', .78);
+      bossIntroTimer = setTimeout(() => playBossArrival(config, token), 950);
+    } else playBossArrival(config, token);
   }
   return true;
 }
@@ -1318,6 +1322,7 @@ function screen(name, markup) {
   if (name !== 'fight') mirrorContacts.hidden = true;
   if (changed) {
     stopVoice();
+    audio.updateChargeHum(false);
     monsterSpeechDone = null;
     dismissSpeaker();
     pendingImpact = undefined;
@@ -1329,7 +1334,7 @@ function screen(name, markup) {
   if (name !== 'redemption') {
     delete document.body.dataset.redemption;
     embraceHint.hidden = true;
-    stopStills(storyStills);
+    if (name !== 'story') stopStills(storyStills);
   }
   if (changed) {
     lastReflectionSample = undefined;
@@ -1568,6 +1573,7 @@ function syncCombatHud() {
   applyHandVisuals();
 
   if (!active) {
+    audio.updateChargeHum(false);
     battleEffects.setChargeState({
       element: 'none',
       charge: 0,
@@ -1598,6 +1604,7 @@ function syncCombatHud() {
   }
 
   const { chargeElement, charge, interruptReady, guarding, shieldMs, bossChargeProgress, consumable, itemUses, phase, playerHp, bossHp } = battle;
+  audio.updateChargeHum(charge > 0.03 && !guarding && !game.dataset.speaker && !arenaIntroLock && transformSplash?.hidden !== false, chargeElement, charge, interruptReady);
   battleEffects.setChargeState({
     element: chargeElement,
     charge,
@@ -1860,8 +1867,9 @@ function showVnLine(sceneIdx, lineIdx = 0) {
   vnLineIndex = Math.max(0, Math.min(lines.length - 1, lineIdx));
   const line = lines[vnLineIndex];
 
+  const sceneChanged = fromNonStory || storyIndex !== prevScene;
   if (scene.meeting) metGuide = true;
-  if (fromNonStory || storyIndex !== prevScene) {
+  if (sceneChanged) {
     triggerSceneVeil(storyIndex > prevScene || fromNonStory ? 'right' : 'left');
     storyScene.dataset.motion = scene.motion;
     storyImage(scene.image, scene.frames);
@@ -1873,8 +1881,11 @@ function showVnLine(sceneIdx, lineIdx = 0) {
   }
 
   screen('story', '');
-  stopStills(storyStills);
-  if (scene.frames) playStills(storyStills, scene.frames);
+  stopVoice();
+  if (sceneChanged) {
+    if (scene.frames) playStills(storyStills, scene.frames);
+    else stopStills(storyStills);
+  }
   if (laptopPopup) laptopPopup.hidden = !line.popup;
 
   if (vnBox) {
@@ -2215,7 +2226,7 @@ function tearContract() {
   embraceHint.dataset.tracking = 'open';
   $('#embrace-instruction').textContent = '契約從中間裂開了';
   updateHandReflection(trackedHands);
-  playSound('forge', .42);
+  playSound('rip', .78);
 }
 
 function approachContract() {
@@ -2849,8 +2860,7 @@ function equip(lost = false, silent = false) {
     screen(lost ? 'result' : 'equipped', `<button class="action primary" data-action="start">${lost ? '重試契約結算' : '挑戰 Q 比（👌 單手 OK）'}</button>`);
     showArtifact();
     if (!silent) {
-      revealTip(finalChapter.room, finalChapter.acts[0].line, finalChapter.arrival, false, false, 'alert');
-      playVoice('kyubey-boss');
+      revealTip(finalChapter.room, finalChapter.arrival, '', false, false, 'alert');
     }
     return;
   }
@@ -2970,7 +2980,7 @@ function startFight({ tutorialStart = false } = {}) {
   $('#enemy-name').textContent = reflected ? chapter.secondName : chapter.enemy;
   $('#enemy-epithet').textContent = reflected ? '大頭貼認證通過' : chapter.epithet || '';
   $('.monster').dataset.reflected = String(reflected);
-  setMonsterOrigin(reflected ? [.51, .19] : chapter.origin);
+  setMonsterOrigin(reflected ? reflectedMonsterOrigin : chapter.origin);
   if (reflected) triggerMonsterEmerge();
   const { resonant, personal, mirrorReflector } = battle.bonuses;
   arena.dataset.weakness = resonant ? 'resonant' : personal ? 'personal' : mirrorReflector ? 'mirror' : '';
@@ -2989,10 +2999,10 @@ function startFight({ tutorialStart = false } = {}) {
       startNewSpellDrill(chapter);
     }
   };
-  if (!resumed) {
+  if (!resumed || (reflected && chapter.id === 'mirror')) {
     startMonsterIntro({
-      frames: !reflected && chapter.frames,
-      screenTear: chapter.id === 'mirror',
+      frames: reflected && chapter.id === 'mirror' ? 'mirrorShatter' : (!reflected && chapter.frames),
+      screenTear: chapter.id === 'mirror' && !reflected,
       sprite: reflected ? chapter.secondSprite : chapter.sprite,
       room: chapter.room,
       orderLabel: reflected ? `${chapter.room} · 鏡面反轉` : (chapter.orderLabel || chapter.room),
@@ -3367,10 +3377,14 @@ function renderFinalAct(withEntrance = false) {
   const finishActIntro = () => {
     updateHandReflection(trackedHands);
     positionBattleVitals(true);
+    const actVoices = ['kyubey-boss', 'kyubey-act2', 'kyubey-act3'];
+    showMonsterSpeech({ text: act.line, tone: 'revealing' });
+    playVoice(actVoices[battle.actIndex]);
   };
   if (withEntrance) {
-    startMonsterIntro({ sprite: act.sprite, room: finalChapter.room, orderLabel: `${index} / ${finalChapter.acts.length}`,
-      enemyName: act.title, epithet: finalChapter.epithet, glowColor: finalChapter.glowColor, durationMs: 1450, onComplete: finishActIntro });
+    startMonsterIntro({ frames: battle.actIndex === 1 ? 'kyubeyAwake' : undefined, sprite: act.sprite, room: finalChapter.room,
+      orderLabel: `${index} / ${finalChapter.acts.length}`, enemyName: act.title, epithet: finalChapter.epithet,
+      glowColor: finalChapter.glowColor, durationMs: 1450, onComplete: finishActIntro });
   } else finishActIntro();
 }
 
@@ -3456,6 +3470,7 @@ function beginMonsterFarewell() {
   };
   if (chapter.lastWords) {
     if (finalActive) playVoice('kyubey-lastwords');
+    else if (VOICE_MAP[`${chapter.id}-last`]) playVoice(`${chapter.id}-last`);
     showMonsterSpeech({ text: chapter.lastWords, tone: 'farewell', onDismiss: depart });
   } else depart();
 }
@@ -4434,6 +4449,7 @@ $('#guide-open').addEventListener('click', () => {
   if (!$('#conversation').children.length) appendDialogue('Q 比', guideHint());
   hideTip();
   document.body.dataset.guideOpen = 'true';
+  audio.updateChargeHum(false);
   guide.showModal();
   duckScore();
   $('#guide-question').focus();
@@ -4631,6 +4647,7 @@ document.addEventListener('visibilitychange', () => {
   holdInput = {};
   holdWalk = false;
   pointerHold = null;
+  audio.updateChargeHum(false);
   scan.stableSince = 0;
   gestureReader.tracks.clear();
   pointLock.update(null, 0);
