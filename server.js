@@ -500,6 +500,12 @@ async function handleRequest(req, res) {
         .replace('href="/style.css"', `href="/style.css?v=${assetVersion}"`)
         .replace('src="/app.js"', `src="/app.js?v=${assetVersion}"`);
       data = Buffer.from(html, 'utf8');
+    } else if (contentType.startsWith('text/javascript') && !name.startsWith('../')) {
+      const js = data.toString('utf8')
+        .replace(/(from\s+['"]\.\/[a-zA-Z0-9_-]+\.js)(['"])/g, `$1?v=${assetVersion}$2`)
+        .replace(/(import\(['"]\.\/[a-zA-Z0-9_-]+\.js)(['"]\))/g, `$1?v=${assetVersion}$2`)
+        .replace(/(Worker\(['"]\/[a-zA-Z0-9_-]+\.js)(['"]\))/g, `$1?v=${assetVersion}$2`);
+      data = Buffer.from(js, 'utf8');
     }
     const isAppCode = contentType.startsWith('text/html')
       || contentType.startsWith('text/css')
