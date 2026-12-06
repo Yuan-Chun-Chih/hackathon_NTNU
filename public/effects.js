@@ -62,19 +62,30 @@ function spellColor(itemColor, fallback) {
   return `#${[cr, cg, cb].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
 }
 
+const reducedMotionQuery = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : null;
+
 function glowStroke(ctx, points, color, width, opacity, blurMul = 2.6) {
   if (points.length < 2 || opacity <= 0.005) return;
+  const alpha = clamp(opacity, 0, 1);
+  const baseWidth = Math.max(0.8, width);
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = Math.min(36, width * blurMul);
-  ctx.lineWidth = Math.max(0.8, width);
-  ctx.globalAlpha = clamp(opacity, 0, 1);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.moveTo(points[0].x, points[0].y);
   for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+  // Multi-pass soft halo replaces expensive Canvas shadowBlur
+  if (blurMul > 1.2) {
+    ctx.globalAlpha = alpha * 0.22;
+    ctx.lineWidth = Math.min(44, baseWidth * (1 + blurMul * 0.72));
+    ctx.stroke();
+    ctx.globalAlpha = alpha * 0.42;
+    ctx.lineWidth = Math.min(28, baseWidth * (1 + blurMul * 0.34));
+    ctx.stroke();
+  }
+  ctx.globalAlpha = alpha;
+  ctx.lineWidth = baseWidth;
   ctx.stroke();
   ctx.restore();
 }
@@ -96,14 +107,20 @@ function drawGlowOrb(ctx, x, y, radius, innerColor, outerColor, alpha) {
 
 function drawAlchemyCircle(ctx, x, y, radius, angle, color, coreColor, alpha, sides = 6) {
   if (radius <= 2 || alpha <= 0.01) return;
+  const a0 = clamp(alpha, 0, 1);
   ctx.save();
   ctx.translate(x, y);
-  ctx.globalAlpha = clamp(alpha, 0, 1);
   ctx.strokeStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 12;
+
+  // Soft outer halo stroke (replaces shadowBlur)
+  ctx.globalAlpha = a0 * 0.28;
+  ctx.lineWidth = 6.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
 
   // Outer engraved double circle
+  ctx.globalAlpha = a0;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
@@ -325,8 +342,8 @@ export class BattleEffects {
         vrot: (Math.random() - 0.5) * 9,
       });
     }
-    if (this.particles.length > 280) {
-      this.particles.splice(0, this.particles.length - 280);
+    if (this.particles.length > 160) {
+      this.particles.splice(0, this.particles.length - 160);
     }
   }
 
@@ -514,19 +531,61 @@ export class BattleEffects {
 
     this.drawAmbientHandsAura(ctx, clock, lx, ly, rx, ry);
 
-    // Protective alchemy barrier around hands
+    // Prominent protective alchemy barrier when guarding or item shield is active
     if (shieldMs > 0 || guarding) {
       const active = shieldMs > 0;
-      const alpha = active ? 0.65 : 0.32;
-      const col = active ? '#88f7e4' : '#e2c18a';
-      const core = active ? '#e6fffb' : '#fff0cf';
+      const pulse = 0.78 + 0.22 * Math.sin(t * 5.2);
+      const col = active ? '#7bf7e2' : '#7ae8d5';
+      const core = active ? '#e9fffb' : '#f4fff8';
+      const accent = active ? '#9efcf0' : '#f5d28c';
+      const domeX = width * 0.5;
+      const domeY = height * 0.96;
+      const domeRx = Math.min(width * 0.44, 460);
+      const domeRy = Math.min(height * 0.36, 280);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      drawAlchemyCircle(ctx, lx, ly, active ? 52 : 44, t * 0.9, col, core, alpha + Math.sin(t * 4) * 0.08, 6);
-      drawAlchemyCircle(ctx, rx, ry, active ? 52 : 44, -t * 0.9, col, core, alpha + Math.cos(t * 4) * 0.08, 6);
+
+      // Foreground protective ward dome arc so guard is immediately unmistakable
+      const domeGrad = ctx.createRadialGradient(domeX, domeY - domeRy * 0.35, domeRy * 0.12, domeX, domeY, domeRx);
+      domeGrad.addColorStop(0, active ? 'rgba(130, 252, 232, 0.24)' : 'rgba(122, 232, 213, 0.16)');
+      domeGrad.addColorStop(0.68, active ? 'rgba(100, 224, 214, 0.14)' : 'rgba(122, 232, 213, 0.10)');
+      domeGrad.addColorStop(1, 'rgba(122, 232, 213, 0)');
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.ellipse(domeX, domeY, domeRx, domeRy, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      // Double glowing dome rim
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = (active ? 0.34 : 0.24) * pulse;
+      ctx.lineWidth = active ? 13 : 9;
+      ctx.beginPath();
+      ctx.ellipse(domeX, domeY, domeRx, domeRy, 0, Math.PI * 1.04, Math.PI * 1.96);
+      ctx.stroke();
+
+      ctx.strokeStyle = core;
+      ctx.globalAlpha = (active ? 0.85 : 0.68) * pulse;
+      ctx.lineWidth = active ? 2.8 : 2.1;
+      ctx.beginPath();
+      ctx.ellipse(domeX, domeY, domeRx, domeRy, 0, Math.PI * 1.04, Math.PI * 1.96);
+      ctx.stroke();
+
+      // Hexagonal ward runes shimmering along the barrier crest
+      const crests = 5;
+      for (let i = 0; i < crests; i++) {
+        const ang = Math.PI * (1.18 + (i / (crests - 1)) * 0.64);
+        const hx = domeX + Math.cos(ang) * domeRx * 0.92;
+        const hy = domeY + Math.sin(ang) * domeRy * 0.92;
+        drawAlchemyCircle(ctx, hx, hy, active ? 24 : 18, t * (i % 2 ? 1.1 : -1.1), col, core, 0.42 * pulse, 6);
+      }
+
+      // Strong ward seal around left guarding fist + resonant halo on right
+      drawGlowOrb(ctx, lx, ly, active ? 76 : 66, core, col, (active ? 0.56 : 0.42) * pulse);
+      drawAlchemyCircle(ctx, lx, ly, active ? 58 : 50, t * 1.1, col, core, (active ? 0.84 : 0.68) * pulse, 6);
+      drawAlchemyCircle(ctx, lx, ly, active ? 40 : 34, -t * 1.5, accent, core, (active ? 0.62 : 0.48) * pulse, 3);
       if (active) {
-        drawGlowOrb(ctx, lx, ly, 58, 'rgba(200,255,248,0.28)', 'rgba(100,235,214,0.18)', 0.55);
-        drawGlowOrb(ctx, rx, ry, 58, 'rgba(200,255,248,0.28)', 'rgba(100,235,214,0.18)', 0.55);
+        drawGlowOrb(ctx, rx, ry, 58, core, col, 0.42 * pulse);
+        drawAlchemyCircle(ctx, rx, ry, 46, -t * 1.1, col, core, 0.68 * pulse, 6);
       }
       ctx.restore();
     }
@@ -616,13 +675,19 @@ export class BattleEffects {
     // Overcharge Interrupt-Ready Resonance Pulse + Energy Bridge to Right Cast Hand
     if (interruptReady) {
       const pulse = 0.72 + 0.28 * Math.sin(t * 10);
+      const ringR = radius + 12 + Math.sin(t * 10) * 5;
+      ctx.strokeStyle = baseCol;
+      ctx.lineWidth = 9;
+      ctx.globalAlpha = pulse * 0.26;
+      ctx.beginPath();
+      ctx.arc(lx, ly, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
       ctx.strokeStyle = coreCol;
-      ctx.shadowColor = baseCol;
-      ctx.shadowBlur = 18;
       ctx.lineWidth = 2.8;
       ctx.globalAlpha = pulse;
       ctx.beginPath();
-      ctx.arc(lx, ly, radius + 12 + Math.sin(t * 10) * 5, 0, Math.PI * 2);
+      ctx.arc(lx, ly, ringR, 0, Math.PI * 2);
       ctx.stroke();
 
       // Luminous ready halo on right release palm
@@ -1022,7 +1087,7 @@ export class BattleEffects {
         const travel = Math.min(1, duration / 0.23);
         const destination = mirrorDestination || (presentedAt ? { x: presentedAt.x, y: presentedAt.y - Math.min(65, height * .075) }
           : { x: width * (spell === 'reflect' ? 0.51 : 0.5), y: height * (spell === 'reflect' ? 0.57 : 0.61) });
-        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+        const reduced = Boolean(reducedMotionQuery?.matches);
         const position = mix(origin, destination, reduced ? 1 : 1 - (1 - travel) ** 2);
         const size = mirrorDestination?.width || Math.min(width * 0.29, presentedAt ? 155 : spell === 'veil' ? 245 : 150);
         image.style.left = `${position.x}px`;

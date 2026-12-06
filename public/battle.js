@@ -85,9 +85,13 @@ export class Battle {
     this.round = 0;
     this.reforged = false;
     this.contrastCracked = false;
+    this.originalUsed = false;
     this.lastDamageDealt = 0;
     this.lastDamageTaken = 0;
     this.lastActionTag = '';
+    this.tutorialDrill = null;
+    this.tutorialBlockedCount = 0;
+    this.tutorialHitCount = 0;
     this.beginAttack();
   }
 
@@ -275,7 +279,19 @@ export class Battle {
       this.transition('counter');
     } else if (this.phase === 'counter' && this.elapsed >= (effects[this.effect]?.opening || 980) + this.bonuses.openingExtra) {
       if (this.chapter.mechanic === 'tutorial') {
-        this.transition('recover', 'none', '稻草偶揮空了（試煉關卡不會扣血）——繼續蓄力或使用實物吧！');
+        if (this.tutorialDrill === 'guard') {
+          if (this.guarding || this.shieldMs > 0) {
+            this.tutorialBlockedCount++;
+            this.lastDamageTaken = 0;
+            this.transition('recover', 'guard', '左手握拳防禦成功！完全架住了稻草偶的揮擊！');
+          } else {
+            this.lastDamageTaken = 8;
+            this.playerHp = Math.max(40, this.playerHp - 8);
+            this.transition('recover', 'miss', '沒握拳防禦被敲了一下！下次記得用左手握拳舉起護盾。');
+          }
+        } else {
+          this.transition('recover', 'none', '稻草偶揮空了（試煉關卡不會扣血）——繼續練習法術吧！');
+        }
       } else {
         this.receiveBossHit(`${this.chapter.enemy}的攻擊落下！`, 'miss', 22);
       }
@@ -320,8 +336,10 @@ export class Battle {
     this.lastTacticFollowup = followup;
     this.lastElementWeakness = weakHit;
     const pendingReforge = this.chapter.mechanic === 'reforge' && !this.reforged;
-    this.bossHp = Math.max(pendingReforge ? 1 : 0, this.bossHp - rawDamage);
+    const minBossHp = pendingReforge || this.tutorialDrill ? 1 : 0;
+    this.bossHp = Math.max(minBossHp, this.bossHp - rawDamage);
     this.lastSpellHit = el;
+    if (this.tutorialDrill === 'cast') this.tutorialHitCount++;
 
     if (el === 'fire') {
       this.burnRemainingMs = SPELLS.fire.burnDurationMs;
@@ -492,15 +510,15 @@ export class Battle {
       return;
     }
 
-    // Dual-fist guard stance mitigates 70% damage and avoids harsh stagger
+    // Left-fist guard stance mitigates 72% damage and avoids harsh stagger
     if (!unblockable && this.guarding) {
       const chip = Math.max(5, Math.round(baseDamage * 0.28));
       this.lastDamageTaken = chip;
       this.playerHp = Math.max(0, this.playerHp - chip);
       if (this.playerHp <= 0) {
-        this.transition('lost', fx, '雙拳護甲終於碎裂……');
+        this.transition('lost', fx, '防禦護盾碎裂了……');
       } else {
-        this.transition('recover', 'guard', `雙拳架住攻擊（僅受 -${chip} HP），立刻反擊！`);
+        this.transition('recover', 'guard', `左手握拳防禦成功（僅受 -${chip} HP），準備反擊！`);
       }
       return;
     }
@@ -518,5 +536,73 @@ export class Battle {
     } else {
       this.transition('recover', fx, `${detail}（-${baseDamage} HP）${interruptNote}`);
     }
+  }
+
+  serialize() {
+    return {
+      playerHp: this.playerHp,
+      playerMaxHp: this.playerMaxHp,
+      bossHp: this.bossHp,
+      bossMaxHp: this.bossMaxHp,
+      actIndex: this.actIndex,
+      phase: this.phase,
+      fx: 'none',
+      detail: this.detail,
+      elapsed: Math.min(this.elapsed, 400),
+      aim: this.aim,
+      round: this.round,
+      reforged: this.reforged,
+      contrastCracked: this.contrastCracked,
+      originalUsed: Boolean(this.originalUsed),
+      itemUses: this.itemUses,
+      chargeElement: this.chargeElement,
+      charge: this.charge,
+      guarding: this.guarding,
+      shieldMs: this.shieldMs,
+      chargeBoostMs: this.chargeBoostMs,
+      burnRemainingMs: this.burnRemainingMs,
+      burnAccum: this.burnAccum,
+      soakMs: this.soakMs,
+      staggerDurationMs: this.staggerDurationMs || 0,
+      lastSpellHit: this.lastSpellHit,
+      itemOpening: this.itemOpening ? { ...this.itemOpening } : null,
+      tutorialDrill: this.tutorialDrill,
+      tutorialBlockedCount: this.tutorialBlockedCount,
+      tutorialHitCount: this.tutorialHitCount,
+    };
+  }
+
+  restore(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object') return;
+    if (Number.isFinite(snapshot.actIndex)) this.actIndex = Math.max(0, snapshot.actIndex);
+    if (Number.isFinite(snapshot.playerMaxHp)) this.playerMaxHp = snapshot.playerMaxHp;
+    if (Number.isFinite(snapshot.playerHp)) this.playerHp = Math.max(1, Math.min(this.playerMaxHp, snapshot.playerHp));
+    if (Number.isFinite(snapshot.bossMaxHp)) this.bossMaxHp = snapshot.bossMaxHp;
+    if (Number.isFinite(snapshot.bossHp)) this.bossHp = Math.max(1, Math.min(this.bossMaxHp, snapshot.bossHp));
+    const validPhases = new Set(['windup', 'counter', 'echo', 'tide-cue', 'sidestep-cue', 'sidestep', 'staggered', 'exposed', 'recover', 'reforge', 'transfigure']);
+    this.phase = validPhases.has(snapshot.phase) ? snapshot.phase : 'windup';
+    this.fx = 'none';
+    this.detail = typeof snapshot.detail === 'string' ? snapshot.detail : '';
+    this.elapsed = Number.isFinite(snapshot.elapsed) ? Math.max(0, snapshot.elapsed) : 0;
+    this.aim = snapshot.aim === 'right' ? 'right' : 'left';
+    this.round = Number.isFinite(snapshot.round) ? Math.max(1, snapshot.round) : 1;
+    this.reforged = Boolean(snapshot.reforged);
+    this.contrastCracked = Boolean(snapshot.contrastCracked);
+    this.originalUsed = Boolean(snapshot.originalUsed);
+    if (Number.isFinite(snapshot.itemUses)) this.itemUses = Math.max(0, snapshot.itemUses);
+    this.chargeElement = typeof snapshot.chargeElement === 'string' ? snapshot.chargeElement : 'none';
+    this.charge = Number.isFinite(snapshot.charge) ? Math.max(0, Math.min(1, snapshot.charge)) : 0;
+    this.guarding = Boolean(snapshot.guarding);
+    this.shieldMs = Number.isFinite(snapshot.shieldMs) ? Math.max(0, snapshot.shieldMs) : 0;
+    this.chargeBoostMs = Number.isFinite(snapshot.chargeBoostMs) ? Math.max(0, snapshot.chargeBoostMs) : 0;
+    this.burnRemainingMs = Number.isFinite(snapshot.burnRemainingMs) ? Math.max(0, snapshot.burnRemainingMs) : 0;
+    this.burnAccum = Number.isFinite(snapshot.burnAccum) ? Math.max(0, snapshot.burnAccum) : 0;
+    this.soakMs = Number.isFinite(snapshot.soakMs) ? Math.max(0, snapshot.soakMs) : 0;
+    this.staggerDurationMs = Number.isFinite(snapshot.staggerDurationMs) ? snapshot.staggerDurationMs : 0;
+    this.lastSpellHit = snapshot.lastSpellHit || null;
+    this.itemOpening = snapshot.itemOpening || null;
+    this.tutorialDrill = snapshot.tutorialDrill || null;
+    this.tutorialBlockedCount = Number.isFinite(snapshot.tutorialBlockedCount) ? snapshot.tutorialBlockedCount : 0;
+    this.tutorialHitCount = Number.isFinite(snapshot.tutorialHitCount) ? snapshot.tutorialHitCount : 0;
   }
 }

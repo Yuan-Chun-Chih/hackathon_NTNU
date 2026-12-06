@@ -26,6 +26,7 @@ const assets = new Map([
   ['/gesture-prompts.js', ['gesture-prompts.js', 'text/javascript; charset=utf-8']],
   ['/item-traits.js', ['item-traits.js', 'text/javascript; charset=utf-8']],
   ['/audioEngine.js', ['audioEngine.js', 'text/javascript; charset=utf-8']],
+  ['/storage.js', ['storage.js', 'text/javascript; charset=utf-8']],
   ['/assets/hand-landmarker.task', ['assets/hand-landmarker.task', 'application/octet-stream']],
   ['/assets/magic-touch.tflite', ['assets/magic-touch.tflite', 'application/octet-stream']],
   ['/assets/magic-touch.LICENSE.txt', ['assets/magic-touch.LICENSE.txt', 'text/plain; charset=utf-8']],
