@@ -2241,29 +2241,67 @@ body[data-screen="fight"] .boss-hud .boss-rule {
   100% { opacity: 0; scale: .96; }
 }
 
-/* Lightning directional targeting beacons */
+/* Lightning directional targeting QTE beacons */
 .lightning-lanes {
   position: absolute;
   z-index: 6;
-  top: 26%;
+  top: 22%;
   left: 12%;
   right: 12%;
-  height: 36%;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
+  height: 42%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   pointer-events: auto;
 }
 .lightning-lanes[hidden] { display: none; }
+.lightning-qte-header {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(10, 24, 36, 0.84);
+  border: 1.5px solid rgba(120, 236, 255, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.52);
+  pointer-events: none;
+}
+.lightning-qte-label {
+  font: 700 0.92rem var(--serif);
+  color: #dffbff;
+  text-align: center;
+  letter-spacing: 0.03em;
+}
+.lightning-qte-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.lightning-qte-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffd86f, #72f2ff);
+  transition: width 60ms linear;
+}
+.lightning-lanes-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
 .lane-beacon {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
+  padding: 12px;
   border-radius: 14px;
   border: 2px dashed rgba(108, 229, 255, 0.55);
-  background: rgba(14, 34, 48, 0.34);
+  background: rgba(14, 34, 48, 0.38);
   color: #c8f6ff;
   font: 700 1.02rem var(--serif);
   cursor: pointer;
@@ -2278,7 +2316,7 @@ body[data-screen="fight"] .boss-hud .boss-rule {
 .lane-beacon[data-hovered="true"] {
   border-style: solid;
   border-color: #88fff0;
-  background: rgba(42, 152, 178, 0.44);
+  background: rgba(42, 152, 178, 0.48);
   box-shadow: 0 0 28px rgba(108, 236, 255, 0.65);
   transform: scale(1.04);
 }
@@ -2288,6 +2326,23 @@ body[data-screen="fight"] .boss-hud .boss-rule {
   font-size: .72rem;
   background: #ffe078;
   color: #241608;
+}
+.lane-hold-track {
+  width: 78%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(8, 20, 28, 0.62);
+  border: 1px solid rgba(140, 240, 255, 0.38);
+  overflow: hidden;
+}
+.lane-hold-fill {
+  display: block;
+  width: var(--hold-pct, 0%);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #74f7e4, #fff099);
+  box-shadow: 0 0 10px rgba(116, 247, 228, 0.72);
+  transition: width 55ms linear;
 }
 
 /* Bottom-Center Unified Battle Vitals Dock (Player + Enemy Large HP together + Charge Bar) */

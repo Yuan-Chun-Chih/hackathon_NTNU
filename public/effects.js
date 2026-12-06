@@ -238,6 +238,7 @@ export class BattleEffects {
     this.chargeState = {
       element: 'none',
       charge: 0,
+      isCharging: false,
       interruptReady: false,
       guarding: false,
       shieldMs: 0,
@@ -522,7 +523,7 @@ export class BattleEffects {
   }
 
   drawChargingAura(ctx, width, height, clock) {
-    const { element, charge, interruptReady, guarding, shieldMs, leftPos, rightPos } = this.chargeState;
+    const { element, charge, isCharging, interruptReady, guarding, shieldMs, leftPos, rightPos } = this.chargeState;
     const lx = leftPos ? leftPos[0] * width : width * 0.22;
     const ly = leftPos ? leftPos[1] * height : height * 0.73;
     const rx = rightPos ? rightPos[0] * width : width * 0.78;
@@ -590,40 +591,58 @@ export class BattleEffects {
       ctx.restore();
     }
 
-    if (element === 'none' || charge <= 0.02) return;
+    if (element === 'none') return;
 
     const baseCol = palette[element] || palette.lightning;
     const coreCol = corePalette[element] || '#ffffff';
-    const radius = 32 + charge * 58;
     const sidesMap = { fire: 3, lightning: 4, water: 5, stone: 6, wind: 3 };
     const sides = sidesMap[element] || 6;
+
+    // Subtle element seal on left hand whenever a skill is selected (even before right fist charges)
+    if (charge <= 0.02 && !isCharging) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      drawGlowOrb(ctx, lx, ly, 46, coreCol, baseCol, 0.28);
+      drawAlchemyCircle(ctx, lx, ly, 34, t * 1.1, baseCol, coreCol, 0.44, sides);
+      ctx.restore();
+      return;
+    }
+
+    const radius = 32 + charge * 58;
+    // Charge focuses in the right charging fist while left hand anchors the skill seal
+    const cx = rx;
+    const cy = ry;
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // Core luminous nebula bloom
-    drawGlowOrb(ctx, lx, ly, radius * 1.48, coreCol, baseCol, 0.38 + charge * 0.48);
+    // Left skill anchor seal + subtle channeling filament to right fist
+    drawGlowOrb(ctx, lx, ly, 44 + charge * 18, coreCol, baseCol, 0.28 + charge * 0.24);
+    drawAlchemyCircle(ctx, lx, ly, 34 + charge * 10, t * 1.4, baseCol, coreCol, 0.42 + charge * 0.28, sides);
+
+    // Core luminous nebula bloom on right charging fist
+    drawGlowOrb(ctx, cx, cy, radius * 1.48, coreCol, baseCol, 0.38 + charge * 0.48);
 
     // Rotating geometric alchemy circle scaled by charge
-    drawAlchemyCircle(ctx, lx, ly, radius * 0.96, t * (1.4 + charge * 2.8), baseCol, coreCol, 0.42 + charge * 0.52, sides);
+    drawAlchemyCircle(ctx, cx, cy, radius * 0.96, -t * (1.4 + charge * 2.8), baseCol, coreCol, 0.42 + charge * 0.52, sides);
 
     if (element === 'fire') {
       // Swirling solar flame tongues & rising sparks
       for (let i = 0; i < 12; i++) {
         const ang = t * (3.2 + charge * 3.6) + (i * Math.PI * 2) / 12;
         const wobble = 0.62 + 0.22 * Math.sin(t * 6.5 + i * 1.7);
-        const px = lx + Math.cos(ang) * radius * wobble;
-        const py = ly + Math.sin(ang) * radius * 0.56 - Math.abs(Math.sin(t * 4.8 + i)) * 32 * charge;
+        const px = cx + Math.cos(ang) * radius * wobble;
+        const py = cy + Math.sin(ang) * radius * 0.56 - Math.abs(Math.sin(t * 4.8 + i)) * 32 * charge;
         drawGlowOrb(ctx, px, py, 5 + charge * 8, '#fff4bf', i % 2 ? '#ff6a24' : '#ffaa38', 0.42 + charge * 0.48);
       }
-      drawFlareStar(ctx, lx, ly, 26 + charge * 38, baseCol, coreCol, 0.35 + charge * 0.45, t * 1.4);
+      drawFlareStar(ctx, cx, cy, 26 + charge * 38, baseCol, coreCol, 0.35 + charge * 0.45, t * 1.4);
     } else if (element === 'lightning') {
       // Crackling multi-arc lightning cage
       const arcs = interruptReady ? 6 : 4;
       for (let a = 0; a < arcs; a++) {
         const baseA = t * 7.5 + a * ((Math.PI * 2) / arcs);
-        const p1 = { x: lx + Math.cos(baseA) * radius * 0.25, y: ly + Math.sin(baseA) * radius * 0.25 };
-        const p2 = { x: lx + Math.cos(baseA + 0.95) * radius * 1.15, y: ly + Math.sin(baseA + 0.95) * radius * 1.15 };
+        const p1 = { x: cx + Math.cos(baseA) * radius * 0.25, y: cy + Math.sin(baseA) * radius * 0.25 };
+        const p2 = { x: cx + Math.cos(baseA + 0.95) * radius * 1.15, y: cy + Math.sin(baseA + 0.95) * radius * 1.15 };
         const bolt = buildJaggedBolt(p1, p2, 5, 14 + charge * 10, Math.floor(t * 16) + a * 3.7);
         glowStroke(ctx, bolt, baseCol, 2.2 + charge * 2.4, 0.65 + charge * 0.35, 3);
         glowStroke(ctx, bolt, coreCol, 1.1, 0.9, 1.2);
@@ -632,16 +651,16 @@ export class BattleEffects {
       // Orbiting luminous water ribbons & dew spheres
       for (let i = 0; i < 10; i++) {
         const ang = t * (2.6 + charge * 2.4) + (i * Math.PI * 2) / 10;
-        const px = lx + Math.cos(ang) * radius * 0.85;
-        const py = ly + Math.sin(ang) * radius * 0.52;
+        const px = cx + Math.cos(ang) * radius * 0.85;
+        const py = cy + Math.sin(ang) * radius * 0.52;
         drawGlowOrb(ctx, px, py, 5 + charge * 6, '#e6fcff', baseCol, 0.45 + charge * 0.45);
       }
     } else if (element === 'stone') {
       // Orbiting faceted runic stone shards
       for (let i = 0; i < 6; i++) {
         const ang = t * 2.1 + (i * Math.PI * 2) / 6;
-        const px = lx + Math.cos(ang) * radius * 0.92;
-        const py = ly + Math.sin(ang) * radius * 0.68;
+        const px = cx + Math.cos(ang) * radius * 0.92;
+        const py = cy + Math.sin(ang) * radius * 0.68;
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(ang + t * 2);
@@ -667,12 +686,12 @@ export class BattleEffects {
         ctx.lineWidth = 2.4 + charge * 2.2;
         ctx.globalAlpha = 0.45 + charge * 0.45;
         ctx.beginPath();
-        ctx.arc(lx, ly, radius * (0.72 + i * 0.14), start, start + Math.PI * 0.68);
+        ctx.arc(cx, cy, radius * (0.72 + i * 0.14), start, start + Math.PI * 0.68);
         ctx.stroke();
       }
     }
 
-    // Overcharge Interrupt-Ready Resonance Pulse + Energy Bridge to Right Cast Hand
+    // Overcharge Interrupt-Ready Resonance Pulse + Energy Bridge linking Left skill hand -> Right charging fist
     if (interruptReady) {
       const pulse = 0.72 + 0.28 * Math.sin(t * 10);
       const ringR = radius + 12 + Math.sin(t * 10) * 5;
@@ -680,21 +699,16 @@ export class BattleEffects {
       ctx.lineWidth = 9;
       ctx.globalAlpha = pulse * 0.26;
       ctx.beginPath();
-      ctx.arc(lx, ly, ringR, 0, Math.PI * 2);
+      ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.strokeStyle = coreCol;
       ctx.lineWidth = 2.8;
       ctx.globalAlpha = pulse;
       ctx.beginPath();
-      ctx.arc(lx, ly, ringR, 0, Math.PI * 2);
+      ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Luminous ready halo on right release palm
-      drawGlowOrb(ctx, rx, ry, 52, coreCol, baseCol, 0.35 * pulse);
-      drawAlchemyCircle(ctx, rx, ry, 38, -t * 2.6, baseCol, coreCol, 0.62 * pulse, sides);
-
-      // Crackling resonance filament linking Left charge hand -> Right cast hand
       const bridge = buildJaggedBolt({ x: lx, y: ly }, { x: rx, y: ry }, 9, 12, Math.floor(t * 14));
       glowStroke(ctx, bridge, baseCol, 2.8, 0.32 * pulse, 2.5);
       glowStroke(ctx, bridge, coreCol, 1.1, 0.55 * pulse, 1.2);

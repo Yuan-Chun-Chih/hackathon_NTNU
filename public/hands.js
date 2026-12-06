@@ -131,7 +131,8 @@ export class GestureReader {
         gestures.push(pose);
         track.emitted = true;
       }
-      hands.push({ id, side, x: palm.x, y, landmarks, pose, stablePose: now - track.since >= 110 ? pose : null });
+      const handEntry = { id, side, x: palm.x, y, landmarks, pose, stablePose: now - track.since >= 110 ? pose : null, swipe: null };
+      hands.push(handEntry);
       const canSwipe = openPalmTravel ? pose === 'open' && palm.y <= .78 : !['fist', 'pinch', 'point', 'thumb', 'three'].includes(pose);
       if (!canSwipe) {
         track.samples = [];
@@ -143,6 +144,7 @@ export class GestureReader {
       const palmWidth = Math.hypot(landmarks[5].x - landmarks[17].x, (landmarks[5].y - landmarks[17].y) / aspect);
       const direction = now - track.swiped > 280 && swipeDirection(track.samples, palmWidth, aspect);
       if (direction) {
+        handEntry.swipe = direction;
         gestures.push(direction);
         track.swiped = now;
         track.samples = [{ x, y, time: now }];

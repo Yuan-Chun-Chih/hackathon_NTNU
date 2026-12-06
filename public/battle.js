@@ -6,21 +6,26 @@ export const effects = {
     title: '折光反射',
     windup: 2450,
     opening: 980,
-    hint: '左🖐️蓄星火、左✌️鎖定瞬雷、左✊完美格擋、右👌實物共鳴！',
+    hint: '左手選技＋右✊握拳蓄力→🖐️張開施放；左✊完美格擋、右👌實物共鳴！',
   },
   lure: {
     title: '側翼誘導',
     windup: 2200,
     opening: 1200,
-    hint: '把握破綻與實物共鳴打斷敵方；左✊抓時機可完美格擋反擊。',
+    hint: '左手選技＋右✊蓄力→🖐️張開施放，搭配右👌共鳴打斷；左✊可完美格擋反擊。',
   },
   veil: {
     title: '遮蔽鎖定',
     windup: 2350,
     opening: 1080,
-    hint: '高蓄力法術可直接破招，或左👍鎮壁霸體硬扛反震！',
+    hint: '右✊高蓄力→🖐️張開可直接破招，或左👍選石印＋右✊鎮壁霸體硬扛反震！',
   },
 };
+
+export const SWIPE_CAST_BASE_CHARGE = 0.55;
+export const AIM_QTE_HOLD_MS = 1000;
+export const AIM_QTE_DURATION_MS = 3500;
+export const AIM_QTE_PRISM_DURATION_MS = 4200;
 
 export const SPELLS = {
   fire: {
@@ -112,9 +117,11 @@ export class Battle {
     );
     this.bossHp = this.bossMaxHp;
 
-    // Left-hand charging & stance state
+    // Left-hand skill selection & right-hand fist charging state
     this.chargeElement = 'none';
     this.charge = 0; // 0..1
+    this.isCharging = false;
+    this.selectionGraceMs = 0;
     this.chargeGraceMs = 0;
     this.guarding = true;
     this.guardDurationMs = 999; // High initially so holding from frame 0 isn't free just-guard
@@ -136,7 +143,7 @@ export class Battle {
     this.bossLane = 'center'; // 'left' | 'center' | 'right'
     this.attackKind = 'normal'; // 'normal' | 'heavy' | 'grab'
 
-    // Lightning directional aim sub-state: { charge, remainingMs, targetLane } | null
+    // Directional QTE sub-state: { charge, totalMs, remainingMs, hoveredLane, holdMs, lockedLane } | null
     this.aimingLightning = null;
 
     // Consumable real-world alchemy item
@@ -196,6 +203,11 @@ export class Battle {
   get interruptReady() {
     if (this.chargeElement === 'none') return false;
     return this.charge >= this.interruptThresholdFor(this.chargeElement);
+  }
+
+  get canSwipeCast() {
+    if (!this.unlocked.has(this.chargeElement)) return false;
+    return Boolean(SPELLS[this.chargeElement]?.allowSwipeCast || this.weapon?.style === 'swipe_burst');
   }
 
   get tactic() {
@@ -302,7 +314,7 @@ export class Battle {
     return false;
   }
 
-  setLeftStance(stance, deltaMs) {
+  setLeftStance(stance, deltaMs, { rightCharging = false, rightArmed = false } = {}) {
     if (['won', 'lost', 'reforge', 'transfigure'].includes(this.phase)) return;
     if (this.shieldMs > 0) this.shieldMs = Math.max(0, this.shieldMs - deltaMs);
     if (this.chargeBoostMs > 0) this.chargeBoostMs = Math.max(0, this.chargeBoostMs - deltaMs);
@@ -312,25 +324,9 @@ export class Battle {
       if (this.comboDecayMs === 0) this.comboCount = 0;
     }
 
-    // Freeze left charge while actively aiming lightning
-    if (this.aimingLightning) return;
-
-    if (this.unlocked.has(stance) && SPELLS[stance]) {
-      this.guarding = false;
-      this.guardDurationMs = 0;
-      this.chargeGraceMs = 480;
-      if (this.chargeElement !== stance) {
-        this.chargeElement = stance;
-        this.charge = Math.min(0.45, Math.max(this.storedCharge, this.charge * 0.5));
-        this.storedCharge = 0;
-      } else if (this.storedCharge > 0) {
-        this.charge = Math.min(1, this.charge + this.storedCharge);
-        this.storedCharge = 0;
-      }
-      const spec = SPELLS[stance];
-      const weaponMul = (this.weapon?.chargeMul || 1.0) * (this.weapon?.affinity === stance ? 1.12 : 1.0);
-      const speedMul = (this.chargeBoostMs > 0 ? 1.45 : 1.0) * weaponMul;
-      this.charge = Math.min(1, this.charge + (deltaMs / (spec.chargeSec * 1000)) * speedMul);
+    // Freeze selection & charge while directional QTE is active
+    if (this.aimingLightning) {
+      this.isCharging = false;
       return;
     }
 
@@ -341,28 +337,78 @@ export class Battle {
       } else {
         this.guardDurationMs += deltaMs;
       }
+      this.isCharging = false;
+      this.selectionGraceMs = 0;
       this.chargeGraceMs = 0;
       this.charge = Math.max(0, this.charge - deltaMs / 950);
       if (this.charge === 0) this.chargeElement = 'none';
       return;
     }
 
+    if (this.unlocked.has(stance) && SPELLS[stance]) {
+      this.guarding = false;
+      this.guardDurationMs = 0;
+      this.selectionGraceMs = 480;
+      if (this.chargeElement !== stance) {
+        this.chargeElement = stance;
+        this.charge = Math.min(0.45, Math.max(this.storedCharge, this.charge * 0.5));
+        this.storedCharge = 0;
+      } else if (this.storedCharge > 0) {
+        this.charge = Math.min(1, this.charge + this.storedCharge);
+        this.storedCharge = 0;
+      }
+
+      if (rightCharging) {
+        this.isCharging = true;
+        this.chargeGraceMs = 620;
+        const spec = SPELLS[stance];
+        const weaponMul = (this.weapon?.chargeMul || 1.0) * (this.weapon?.affinity === stance ? 1.12 : 1.0);
+        const speedMul = (this.chargeBoostMs > 0 ? 1.45 : 1.0) * weaponMul;
+        this.charge = Math.min(1, this.charge + (deltaMs / (spec.chargeSec * 1000)) * speedMul);
+      } else {
+        this.isCharging = false;
+        if (rightArmed || this.chargeGraceMs > 0) {
+          this.chargeGraceMs = Math.max(0, this.chargeGraceMs - deltaMs);
+        } else {
+          this.charge = Math.max(0, this.charge - deltaMs / 1600);
+        }
+      }
+      return;
+    }
+
     this.guarding = false;
     this.guardDurationMs = 0;
-    if (this.chargeGraceMs > 0) {
+    if (this.selectionGraceMs > 0 && this.chargeElement !== 'none') {
+      this.selectionGraceMs = Math.max(0, this.selectionGraceMs - deltaMs);
+      if (rightCharging) {
+        // Tolerate brief 1-2 frame left-hand tracking drops while right fist is actively charging
+        this.isCharging = true;
+        this.chargeGraceMs = 620;
+        const spec = SPELLS[this.chargeElement];
+        if (spec) {
+          const weaponMul = (this.weapon?.chargeMul || 1.0) * (this.weapon?.affinity === this.chargeElement ? 1.12 : 1.0);
+          const speedMul = (this.chargeBoostMs > 0 ? 1.45 : 1.0) * weaponMul;
+          this.charge = Math.min(1, this.charge + (deltaMs / (spec.chargeSec * 1000)) * speedMul);
+        }
+        return;
+      }
+    }
+
+    this.isCharging = false;
+    if (rightArmed || this.chargeGraceMs > 0) {
       this.chargeGraceMs = Math.max(0, this.chargeGraceMs - deltaMs);
     } else {
       this.charge = Math.max(0, this.charge - deltaMs / 1600);
-      if (this.charge === 0) this.chargeElement = 'none';
+      if (this.charge === 0 && this.selectionGraceMs === 0) this.chargeElement = 'none';
     }
   }
 
   tick(delta) {
-    // Handle Lightning directional aim timer (slows enemy time to 32% while aiming!)
+    // Handle Lightning directional QTE timer (slows enemy time to 32% while aiming!)
     if (this.aimingLightning) {
       this.aimingLightning.remainingMs -= delta;
       if (this.aimingLightning.remainingMs <= 0) {
-        this.confirmLightningAim(this.aimingLightning.lockedLane || 'center');
+        this.confirmLightningAim(this.aimingLightning.lockedLane || this.aimingLightning.hoveredLane || 'center');
       }
     }
 
@@ -444,42 +490,54 @@ export class Battle {
   }
 
   /**
-   * Release charged spell.
-   * For `lightning` (瞬雷裂印), enters directional aim mode (`'aiming'`) so player points left/center/right.
-   * Also supports Wind grab-sever during `sidestep` when charged >= 45%.
+   * Release charged spell (or immediate swipe-cast for swipe-enabled skills without fist).
+   * For `requiresAim` spells (瞬雷裂印), opens a short directional QTE where right index finger
+   * pointing for 1 second locks the target lane.
    */
   releaseCast({ viaSwipe = false } = {}) {
     const el = this.chargeElement;
-    if (!this.unlocked.has(el) || this.charge < 0.08) return false;
+    if (!this.unlocked.has(el)) return false;
 
-    // Special: Wind can sever incoming grab during sidestep if charged enough!
+    const allowSwipe = Boolean(SPELLS[el]?.allowSwipeCast || this.weapon?.style === 'swipe_burst');
+    if (viaSwipe && !allowSwipe) return false;
+
+    const effectiveCharge = viaSwipe
+      ? Math.max(this.charge, SWIPE_CAST_BASE_CHARGE)
+      : this.charge;
+
+    if (!viaSwipe && effectiveCharge < 0.08) return false;
+
+    // Special: Wind can sever incoming grab during sidestep (swipe needs no fist charge!)
     if (this.mechanic === 'sidestep' && this.phase.startsWith('sidestep')) {
-      if (el === 'wind' && this.charge >= 0.45) {
-        return this.executeSpellCast(el, this.charge, { severGrab: true, viaSwipe });
+      if (el === 'wind' && (viaSwipe || effectiveCharge >= 0.45)) {
+        return this.executeSpellCast(el, effectiveCharge, { severGrab: true, viaSwipe });
       }
       return false;
     }
 
     if (this.blocksPlayerAttack) return false;
 
-    // Swipe cast only allowed for Wind or Gale Blade weapon
-    if (viaSwipe && el !== 'wind' && this.weapon?.style !== 'swipe_burst') return false;
-
-    // Lightning enters directional aim confirmation step!
-    if (el === 'lightning' && !this.aimingLightning) {
-      if (this.charge < 0.16) return false;
+    // Directional QTE confirmation step after cast
+    if (SPELLS[el]?.requiresAim && !this.aimingLightning) {
+      if (!viaSwipe && effectiveCharge < 0.16) return false;
+      const totalMs = this.weapon?.style === 'prism_focus' ? AIM_QTE_PRISM_DURATION_MS : AIM_QTE_DURATION_MS;
       this.aimingLightning = {
-        charge: this.charge,
-        remainingMs: this.weapon?.style === 'prism_focus' ? 2800 : 2500,
+        charge: effectiveCharge,
+        totalMs,
+        remainingMs: totalMs,
+        hoveredLane: null,
+        holdMs: 0,
         lockedLane: null,
       };
+      this.isCharging = false;
       this.charge = 0;
       this.chargeElement = 'none';
-      this.detail = '⚡ 瞬雷鎖定中——用右手 👉／👈／☝️ 指定落雷方位！';
+      this.selectionGraceMs = 0;
+      this.detail = '⚡ 指定方向 QTE——右食指 👉／👈／☝️ 持續 1 秒選擇落雷方位！';
       return 'aiming';
     }
 
-    return this.executeSpellCast(el, this.charge, { viaSwipe });
+    return this.executeSpellCast(el, effectiveCharge, { viaSwipe });
   }
 
   confirmLightningAim(lane = 'center') {
@@ -611,8 +669,10 @@ export class Battle {
     }
 
     // Consume charge
+    this.isCharging = false;
     this.charge = 0;
     this.chargeElement = 'none';
+    this.selectionGraceMs = 0;
 
     // Check boss Phase 2 trigger (for non-reforge chapters)
     this.checkPhase2Transition();
@@ -838,8 +898,10 @@ export class Battle {
 
     // Unblocked hit shatters charge
     const hadCharge = this.charge > 0.14;
+    this.isCharging = false;
     this.charge = 0;
     this.chargeElement = 'none';
+    this.selectionGraceMs = 0;
     this.comboCount = 0;
     this.lastDamageTaken = baseDamage;
     this.playerHp = Math.max(0, this.playerHp - baseDamage);

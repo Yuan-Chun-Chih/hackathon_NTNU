@@ -48,11 +48,29 @@
         <strong id="phase2-banner-text"></strong>
       </div>
 
-      <!-- Directional targeting lanes for Lightning aim & boss lane shifts -->
+      <!-- Directional targeting QTE lanes (1-second right index finger hold after cast) -->
       <div id="lightning-lanes" class="lightning-lanes" aria-hidden="true" hidden>
-        <button type="button" class="lane-beacon" data-lane="left"><span><img class="gesture-sticker" src="/assets/hand-right-point.webp" alt="右手向左指"> 左側</span><b class="lane-weak-tag" hidden>弱點本體</b></button>
-        <button type="button" class="lane-beacon" data-lane="center"><span><img class="gesture-sticker" src="/assets/hand-left-point.webp" data-flip="true" alt="右手食指向上"> 中央</span><b class="lane-weak-tag" hidden>弱點本體</b></button>
-        <button type="button" class="lane-beacon" data-lane="right"><span><img class="gesture-sticker" src="/assets/hand-right-point.webp" data-flip="true" alt="右手向右指"> 右側</span><b class="lane-weak-tag" hidden>弱點本體</b></button>
+        <div class="lightning-qte-header">
+          <span id="lightning-qte-label" class="lightning-qte-label">⚡ 方向 QTE：右食指 <img class="gesture-sticker" src="/assets/hand-right-point.webp" data-flip="true" alt="右手向右指">／<img class="gesture-sticker" src="/assets/hand-right-point.webp" alt="右手向左指">／<img class="gesture-sticker" src="/assets/hand-left-point.webp" data-flip="true" alt="右手食指向上"> 持續 1 秒選擇落雷方向</span>
+          <div class="lightning-qte-track"><div id="lightning-qte-bar" class="lightning-qte-fill"></div></div>
+        </div>
+        <div class="lightning-lanes-grid">
+          <button type="button" class="lane-beacon" data-lane="left">
+            <span><img class="gesture-sticker" src="/assets/hand-right-point.webp" alt="右手向左指"> 左側</span>
+            <b class="lane-weak-tag" hidden>弱點本體</b>
+            <span class="lane-hold-track" aria-hidden="true"><i class="lane-hold-fill"></i></span>
+          </button>
+          <button type="button" class="lane-beacon" data-lane="center">
+            <span><img class="gesture-sticker" src="/assets/hand-left-point.webp" data-flip="true" alt="右手食指向上"> 中央</span>
+            <b class="lane-weak-tag" hidden>弱點本體</b>
+            <span class="lane-hold-track" aria-hidden="true"><i class="lane-hold-fill"></i></span>
+          </button>
+          <button type="button" class="lane-beacon" data-lane="right">
+            <span><img class="gesture-sticker" src="/assets/hand-right-point.webp" data-flip="true" alt="右手向右指"> 右側</span>
+            <b class="lane-weak-tag" hidden>弱點本體</b>
+            <span class="lane-hold-track" aria-hidden="true"><i class="lane-hold-fill"></i></span>
+          </button>
+        </div>
       </div>
 
       <div id="arena-stills" class="cinematic-stills arena-stills" aria-hidden="true" hidden><img alt=""><img alt=""><video class="still-video" muted playsinline preload="none" hidden></video></div>
@@ -321,7 +339,7 @@
         <div id="skill-strip-list" class="skill-strip-list"></div>
         <div class="skill-strip-core">
           <span data-core="guard">左<img class="gesture-sticker" src="/assets/hand-left-fist.webp" alt="左手握拳"> 防禦</span>
-          <span data-core="cast">右<img class="gesture-sticker" src="/assets/hand-right-open.webp" alt="右手張掌"> 施放</span>
+          <span data-core="cast">右<img class="gesture-sticker" src="/assets/hand-right-fist.webp" alt="右手握拳">→<img class="gesture-sticker" src="/assets/hand-right-open.webp" alt="右手張掌"> 蓄力施放</span>
           <span data-core="item" id="skill-strip-item">右<img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> 實物×2</span>
         </div>
       </aside>
@@ -458,8 +476,9 @@
             <div id="manuscript-weapon" class="manuscript-weapon" hidden></div>
             <ul id="manuscript-spells"></ul>
             <div class="manuscript-actions">
-              <span>左<img class="gesture-sticker" src="/assets/hand-left-fist.webp" alt="左手握拳"> 防禦</span>
-              <span>右<img class="gesture-sticker" src="/assets/hand-right-open.webp" alt="右手張掌"> 施放</span>
+              <span>左選技 / 左<img class="gesture-sticker" src="/assets/hand-left-fist.webp" alt="左手握拳"> 防禦</span>
+              <span>右<img class="gesture-sticker" src="/assets/hand-right-fist.webp" alt="右手握拳">蓄力 → <img class="gesture-sticker" src="/assets/hand-right-open.webp" alt="右手張掌">施放</span>
+              <span>右揮動（風印免握拳）</span>
               <span>右<img class="gesture-sticker" src="/assets/hand-right-pinch.webp" alt="右手 OK"> 實物共鳴</span>
               <span><img class="gesture-sticker" src="/assets/hand-right-fist.webp" alt="右手握拳"> 維持返回</span>
             </div>

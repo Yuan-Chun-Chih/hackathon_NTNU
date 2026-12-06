@@ -1,4 +1,4 @@
-import { Battle, SPELLS } from './battle.js';
+import { Battle, SPELLS, AIM_QTE_HOLD_MS } from './battle.js';
 import { GestureReader, loadHandTracker, mirrorPoint, drawHands, pointingTarget, PointLock } from './hands.js';
 import { BattleEffects, spellTravelMs } from './effects.js';
 import { mirrorCollision } from './mirror-collision.js';
@@ -80,11 +80,11 @@ const availableSceneVideos = new Set([
 let endingEggTimer;
 let endingVanishTimer;
 const spellGestures = {
-  fire: { pose: 'open', emoji: '🖐️', label: '🖐️', use: '超長蓄力巨額爆發＋灼燒' },
-  lightning: { pose: 'victory', emoji: '✌️', label: '✌️', use: '確認後右👉/👈/☝️指定方位落雷暴擊' },
-  water: { pose: 'point', emoji: '☝️', label: '☝️', use: '緩速敵勢並浸濕（搭雷印增傷）' },
-  stone: { pose: 'thumb', emoji: '👍', label: '👍', use: '蓄力自帶霸體減傷＋護盾反震' },
-  wind: { pose: 'three', emoji: '🤟', label: '🤟', use: '極速揮掌連斬，可切開抓擊' },
+  fire: { pose: 'open', emoji: '🖐️', label: '🖐️', use: '左🖐️選技＋右✊長蓄→🖐️張開巨傷＋灼燒' },
+  lightning: { pose: 'victory', emoji: '✌️', label: '✌️', use: '右✊→🖐️施放後開 QTE，右食指持續 1 秒指定落雷方位' },
+  water: { pose: 'point', emoji: '☝️', label: '☝️', use: '左☝️選技＋右✊蓄力→🖐️張開緩速並浸濕' },
+  stone: { pose: 'thumb', emoji: '👍', label: '👍', use: '左👍選技＋右✊蓄力霸體減傷→🖐️張開護盾反震' },
+  wind: { pose: 'three', emoji: '🤟', label: '🤟', use: '左🤟選技後免握拳，右手揮動直接施放並可切斷抓擊' },
 };
 const guidePortraits = ['calm', 'alert', 'grief', 'relief'];
 const motionChapters = new Set(['bells', 'flood', 'mirror', 'archive']);
@@ -213,7 +213,10 @@ let prevInterruptReady = false;
 let prevGuarding = true;
 let lastHintRenderedAt = 0;
 let lastHintPriority = 0;
-let lightningAimHover = { lane: null, since: 0 };
+let lightningAimHover = { lane: null, since: 0, lastSeenAt: 0, lastTickAt: 0, holdMs: 0 };
+let rightCastFsm = { charging: false, armedUntil: 0 };
+const RIGHT_FIST_RELEASE_WINDOW_MS = 560;
+const AIM_MISS_GRACE_MS = 180;
 let cachedHandPos = { leftPos: [0.22, 0.74], rightPos: [0.78, 0.74] };
 let vitalsDirty = true;
 const MENU_HOLD_MS = 1500;
@@ -1705,7 +1708,10 @@ function renderSkillStrip() {
   const guardCore = skillStrip.querySelector('[data-core="guard"]');
   if (guardCore) guardCore.dataset.active = String(Boolean(battle.guarding || battle.shieldMs > 0));
   const castCore = skillStrip.querySelector('[data-core="cast"]');
-  if (castCore) castCore.dataset.active = String(Boolean(battle.interruptReady || battle.aimingLightning));
+  if (castCore) {
+    setGestureText(castCore, battle.canSwipeCast ? '右🖐️ 揮動即放' : '右✊→🖐️ 蓄力施放', { defaultHand: 'right' });
+    castCore.dataset.active = String(Boolean(battle.isCharging || battle.interruptReady || battle.aimingLightning || battle.canSwipeCast));
+  }
   if (itemEl) {
     const uses = battle.itemUses ?? 0;
     setGestureText(itemEl, battle.tactic?.original ? '右👌 原件' : `右👌 實物×${uses}`);
@@ -1750,6 +1756,7 @@ function syncCombatHud() {
     battleEffects.setChargeState({
       element: 'none',
       charge: 0,
+      isCharging: false,
       interruptReady: false,
       guarding: false,
       shieldMs: 0,
@@ -1759,6 +1766,9 @@ function syncCombatHud() {
       rightPos,
     });
     if (leftHand) leftHand.dataset.charging = 'none';
+    const rightHand = $('.hand-right');
+    if (rightHand) rightHand.dataset.charging = 'none';
+    if (lightningLanes) lightningLanes.hidden = true;
     if (chargeHud) {
       chargeHud.dataset.element = 'none';
       chargeHud.dataset.ready = 'false';
@@ -1776,7 +1786,7 @@ function syncCombatHud() {
     return;
   }
 
-  const { chargeElement, charge, interruptReady, guarding, shieldMs, bossChargeProgress, itemUses, phase, playerHp, bossHp } = battle;
+  const { chargeElement, charge, isCharging, interruptReady, guarding, shieldMs, bossChargeProgress, itemUses, phase, playerHp, bossHp } = battle;
 
   // Combat gesture audio feedback on clean transitions
   if (chargeElement !== prevChargeElement && SPELLS[chargeElement]) {
@@ -1800,6 +1810,7 @@ function syncCombatHud() {
   battleEffects.setChargeState({
     element: chargeElement,
     charge,
+    isCharging,
     interruptReady,
     guarding,
     shieldMs,
@@ -1808,7 +1819,9 @@ function syncCombatHud() {
     leftPos,
     rightPos,
   });
-  if (leftHand) leftHand.dataset.charging = charge > 0.02 ? chargeElement : 'none';
+  if (leftHand) leftHand.dataset.charging = chargeElement !== 'none' ? chargeElement : 'none';
+  const rightHandEl = $('.hand-right');
+  if (rightHandEl) rightHandEl.dataset.charging = isCharging || charge > 0.02 ? chargeElement : 'none';
   setHealth(playerHp, bossHp);
   syncGuard();
   renderSkillStrip();
@@ -1818,18 +1831,41 @@ function syncCombatHud() {
   arena.dataset.attackKind = battle.attackKind || 'normal';
   if (phaseBadge) phaseBadge.hidden = !battle.phase2;
 
-  // Lightning aiming overlay
+  // Directional QTE aiming overlay (active during battle QTE or Lightning new-spell drill QTE)
   if (lightningLanes) {
-    const showLanes = Boolean(battle.aimingLightning);
+    const drillQte = Boolean(newSpellDrill && newSpellDrill.phase === 'aim');
+    const showLanes = Boolean(battle.aimingLightning || drillQte);
     lightningLanes.hidden = !showLanes;
     if (showLanes) {
+      const qteBar = $('#lightning-qte-bar');
+      const qteLabel = $('#lightning-qte-label');
+      const activeHover = drillQte ? newSpellDrill.aimHover : lightningAimHover;
+      const holdPct = activeHover?.lane ? Math.min(100, Math.round((activeHover.holdMs / AIM_QTE_HOLD_MS) * 100)) : 0;
+      if (qteBar) {
+        const remPct = battle.aimingLightning
+          ? Math.max(0, Math.min(100, (battle.aimingLightning.remainingMs / (battle.aimingLightning.totalMs || 3500)) * 100))
+          : 100;
+        qteBar.style.width = `${remPct}%`;
+      }
+      if (qteLabel) {
+        setGestureText(
+          qteLabel,
+          activeHover?.lane
+            ? `⚡ 右食指鎖定中 ${(Math.min(AIM_QTE_HOLD_MS, activeHover.holdMs) / 1000).toFixed(1)}s / 1.0s`
+            : '⚡ 方向 QTE：右食指 👉／👈／☝️ 持續 1 秒選擇落雷方向',
+          { defaultHand: 'right' },
+        );
+      }
       for (const btn of lightningLanes.querySelectorAll('.lane-beacon')) {
         const lane = btn.dataset.lane;
-        const isWeak = lane === battle.bossLane;
+        const isWeak = !drillQte && lane === battle.bossLane;
+        const isHovered = lane === activeHover?.lane;
         btn.dataset.weak = String(isWeak);
-        btn.dataset.hovered = String(lane === lightningAimHover.lane);
+        btn.dataset.hovered = String(isHovered);
         const tag = btn.querySelector('.lane-weak-tag');
         if (tag) tag.hidden = !isWeak;
+        const holdFill = btn.querySelector('.lane-hold-fill');
+        if (holdFill) holdFill.style.setProperty('--hold-pct', `${isHovered ? holdPct : 0}%`);
       }
     }
   }
@@ -1837,7 +1873,7 @@ function syncCombatHud() {
   const pct = Math.round(charge * 100);
   if (chargeHud) {
     chargeHud.dataset.element = chargeElement;
-    chargeHud.dataset.ready = String(interruptReady);
+    chargeHud.dataset.ready = String(interruptReady || battle.canSwipeCast);
   }
   if (chargeBar) chargeBar.style.width = `${pct}%`;
   if (thresholdMark) {
@@ -1846,21 +1882,35 @@ function syncCombatHud() {
   }
   if (chargeLabel) {
     if (battle.aimingLightning) {
-      setGestureText(chargeLabel, '⚡ 瞬雷鎖定！右 👉／👈／☝️ 選擇落雷方位');
+      setGestureText(chargeLabel, '⚡ 方向 QTE！右食指 👉／👈／☝️ 持續 1 秒鎖定', { defaultHand: 'right' });
     } else if (guarding) {
       setGestureText(chargeLabel, dodgePhases.includes(phase) ? '⚠️ 抓擊穿透護盾！右 👉／👈 閃避' : '🛡️ 左✊ 防禦（抓準時機完美格擋）');
     } else if (SPELLS[chargeElement]) {
       const spec = SPELLS[chargeElement];
       const thPct = Math.round(battle.interruptThresholdFor(chargeElement) * 100);
-      setGestureText(
-        chargeLabel,
-        interruptReady
-          ? `${spec.emoji} ${spec.name} ${pct}% · ${spec.requiresAim ? '右🖐️ 鎖定方位！' : '右🖐️ 破招！'}`
-          : `${spec.emoji} ${spec.name} ${pct}%（${thPct}% 破招）`,
-        { defaultHand: 'left' },
-      );
+      if (battle.canSwipeCast && !isCharging && charge < 0.08) {
+        setGestureText(chargeLabel, `${spec.emoji} ${spec.name} · 不用握拳，右手揮動直接施放！`, { defaultHand: 'left' });
+      } else if (interruptReady) {
+        setGestureText(
+          chargeLabel,
+          `${spec.emoji} ${spec.name} ${pct}% · ${spec.requiresAim ? '右🖐️張開 → 方向 QTE！' : '右🖐️張開破招！'}`,
+          { defaultHand: 'left' },
+        );
+      } else if (isCharging) {
+        setGestureText(
+          chargeLabel,
+          `${spec.emoji} ${spec.name} ${pct}% · 右✊蓄力中（張開右🖐️施放，${thPct}% 破招）`,
+          { defaultHand: 'left' },
+        );
+      } else {
+        setGestureText(
+          chargeLabel,
+          `${spec.emoji} 已選${spec.name} · 右✊握拳蓄力（${thPct}% 破招）`,
+          { defaultHand: 'left' },
+        );
+      }
     } else {
-      setGestureText(chargeLabel, '左選法術蓄力 ｜ 左✊ 防禦');
+      setGestureText(chargeLabel, '左手選技能 ＋ 右✊蓄力→右🖐️施放 ｜ 左✊防禦');
     }
   }
 
@@ -1892,7 +1942,7 @@ function syncCombatHud() {
 
   if (windupBar) windupBar.style.width = `${Math.round((bossChargeProgress || 0) * 100)}%`;
   if (windupLabel) {
-    if (battle.aimingLightning) setGestureText(windupLabel, '⚡ 雷電時間減緩——指向弱點方位落雷！');
+    if (battle.aimingLightning) setGestureText(windupLabel, '⚡ 方向 QTE——右食指比方向持續 1 秒落雷！');
     else if (phase === 'staggered') setGestureText(windupLabel, '💥 破防硬直！趁現在蓄力爆發！');
     else if (phase === 'exposed') setGestureText(windupLabel, '✨ 破綻大開！補上克制法術！');
     else if (phase === 'sidestep' || phase === 'sidestep-cue') {
@@ -1922,6 +1972,8 @@ function resetFight(preserveEffects = false) {
   rightPinchUsed = false;
   pointerHold = null;
   prevRightPose = 'rest';
+  rightCastFsm = { charging: false, armedUntil: 0 };
+  lightningAimHover = { lane: null, since: 0, lastSeenAt: 0, lastTickAt: 0, holdMs: 0 };
   lastHintKey = '';
   spellCastSeq = 0;
   renderedActionSeq = 0;
@@ -3126,24 +3178,37 @@ function updateTutorialBanner() {
   const label = $('#tutorial-progress-label');
 
   if (newSpellDrill) {
-    const { spell, charge } = newSpellDrill;
+    const { spell, charge, phase, aimHover } = newSpellDrill;
     const spec = SPELLS[spell];
     const g = spellGestures[spell];
-    const readyCast = charge >= 0.65;
+    const isSwipeSpell = Boolean(spec?.allowSwipeCast);
+    const readyCast = charge >= 0.60;
     tutorialBanner.hidden = false;
     delete tutorialBanner.dataset.complete;
     badge.textContent = '新法術解鎖';
     setGestureText(title, `${spec.name}（左 ${g.emoji}）`);
     skip.hidden = false;
-    setGestureText(
-      desc,
-      readyCast
-        ? `蓄力達標！右 🖐️ 施放一次 ${spec.name} 即可開戰。`
-        : `左 ${g.emoji} 蓄力達標後，右 🖐️ 施放確認！`,
-    );
-    const pct = Math.min(100, Math.round((charge / 0.65) * 100));
-    fill.style.width = `${pct}%`;
-    setGestureText(label, readyCast ? '右 🖐️ 施放！' : `蓄力 ${pct}%`);
+    if (isSwipeSpell) {
+      setGestureText(desc, `左 ${g.emoji} 選取 ${spec.name}，不用握拳——右手直接揮動即施放！`);
+      const leftSelected = activeInputStance() === spell;
+      fill.style.width = leftSelected ? '65%' : '20%';
+      setGestureText(label, leftSelected ? '右手揮動施放！' : `左 ${g.emoji} 選技`);
+    } else if (phase === 'aim') {
+      const holdPct = aimHover?.lane ? Math.min(100, Math.round((aimHover.holdMs / AIM_QTE_HOLD_MS) * 100)) : 0;
+      setGestureText(desc, '指定方向 QTE 開啟！用右食指 👉／👈／☝️ 持續比住同一方向 1 秒完成落雷！', { defaultHand: 'right' });
+      fill.style.width = `${holdPct}%`;
+      setGestureText(label, aimHover?.lane ? `右食指鎖定 ${(Math.min(AIM_QTE_HOLD_MS, aimHover.holdMs) / 1000).toFixed(1)}s / 1.0s` : '右食指比方向 1 秒');
+    } else {
+      setGestureText(
+        desc,
+        readyCast
+          ? `蓄力達標！右手從 ✊ 張開成 🖐️ 施放 ${spec.name}${spec.requiresAim ? '（將開啟方向 QTE）' : ''}。`
+          : `左 ${g.emoji} 選取技能 ＋ 右 ✊ 握拳蓄力，達標後張開右 🖐️ 施放！`,
+      );
+      const pct = Math.min(100, Math.round((charge / 0.60) * 100));
+      fill.style.width = `${pct}%`;
+      setGestureText(label, readyCast ? '右 ✊ → 🖐️ 張開施放！' : `右 ✊ 蓄力 ${pct}%`, { defaultHand: 'right' });
+    }
     return;
   }
 
@@ -3170,7 +3235,7 @@ function updateTutorialBanner() {
   } else if (tutorialPhase === 'dual-logic') {
     badge.textContent = '步驟 2 / 4';
     setGestureText(title, '雙手分工');
-    setGestureText(desc, '左手：選法術蓄力 ／ ✊ 防禦。右手：🖐️ 施放 ／ 👌 實物共鳴。準備好比 👌 練習防禦！');
+    setGestureText(desc, '左手：選技能 ／ ✊ 防禦。右手：✊ 握拳蓄力 → 🖐️ 張開施放 ／ 👌 實物共鳴。準備好比 👌 練習防禦！');
     fill.style.width = '50%';
     setGestureText(label, '👌 繼續');
   } else if (tutorialPhase === 'guard-drill') {
@@ -3182,11 +3247,29 @@ function updateTutorialBanner() {
     setGestureText(label, guarding ? '🛡️ 護盾展開中！' : '左 ✊ 防禦');
   } else if (tutorialPhase === 'cast-drill') {
     badge.textContent = '步驟 4 / 4';
-    setGestureText(title, '左 🖐️ 星火印');
-    setGestureText(desc, '左 🖐️ 長蓄星火印，右 🖐️ 轟出擊中一次稻草偶！');
+    setGestureText(title, '左 🖐️ 選星火 ＋ 右 ✊→右 🖐️ 蓄力施放');
+    const selectedFire = battle?.chargeElement === 'fire';
+    const charging = Boolean(battle?.isCharging);
     const pct = Math.min(100, Math.round((battle?.charge || 0) * 100));
+    setGestureText(
+      desc,
+      pct >= 25
+        ? '蓄力已就緒！右手從 ✊ 張開成 🖐️ 轟出星火印擊中稻草偶！'
+        : selectedFire
+          ? '左 🖐️ 已選星火印！現在用右 ✊ 握拳蓄力，再張開右 🖐️ 施放。'
+          : '先用左 🖐️ 選取星火印，再以右 ✊ 握拳蓄力、張開右 🖐️ 施放！',
+    );
     fill.style.width = `${pct}%`;
-    setGestureText(label, pct >= 25 ? `蓄力 ${pct}% · 右 🖐️ 施放！` : `左 🖐️ 蓄力 ${pct}%`);
+    setGestureText(
+      label,
+      pct >= 25
+        ? `蓄力 ${pct}% · 右 ✊→右 🖐️ 張開施放！`
+        : charging
+          ? `右 ✊ 蓄力 ${pct}%`
+          : selectedFire
+            ? '右 ✊ 握拳蓄力'
+            : '左 🖐️ 選取星火印',
+    );
   }
 }
 
@@ -3234,7 +3317,15 @@ function startNewSpellDrill(chapter) {
   const spell = chapter.unlock;
   if (!spell) return false;
   if (!unlockedSpells.includes(spell)) unlockedSpells.push(spell);
-  newSpellDrill = { chapter, spell, charge: 0 };
+  const isSwipeSpell = Boolean(SPELLS[spell]?.allowSwipeCast);
+  newSpellDrill = {
+    chapter,
+    spell,
+    charge: 0,
+    phase: isSwipeSpell ? 'swipe' : 'charge',
+    aimHover: { lane: null, since: 0, lastSeenAt: 0, lastTickAt: 0, holdMs: 0 },
+  };
+  rightCastFsm = { charging: false, armedUntil: 0 };
   readyAt = performance.now() + 550;
   updateTutorialBanner();
   updateGestureHint();
@@ -3416,6 +3507,8 @@ function startFight({ tutorialStart = false } = {}) {
   holdInput = {};
   pointerHold = null;
   prevRightPose = 'rest';
+  rightCastFsm = { charging: false, armedUntil: 0 };
+  lightningAimHover = { lane: null, since: 0, lastSeenAt: 0, lastTickAt: 0, holdMs: 0 };
   lastHintKey = '';
   spellCastSeq = 0;
   renderedActionSeq = 0;
@@ -3528,7 +3621,7 @@ function updateGestureHint(force = false) {
       pose: 'pinch', hand: 'right',
       handLabel: '👌', badge: '步驟 2 / 4', tone: 'nav',
       title: '👌 開始防禦練習',
-      label: '左選法術/✊防禦 · 右🖐️施放',
+      label: '左選技/✊防禦 · 右✊蓄力→🖐️張開施放',
     };
   } else if (tutorialPhase === 'guard-drill') {
     priority = 3;
@@ -3541,36 +3634,75 @@ function updateGestureHint(force = false) {
   } else if (tutorialPhase === 'cast-drill') {
     priority = 3;
     const readyToCast = (battle?.charge || 0) >= 0.25;
+    const selectedFire = battle?.chargeElement === 'fire';
     prompt = readyToCast
       ? {
-        pose: 'open', hand: 'right',
-        handLabel: '右 🖐️', badge: '步驟 4 / 4', tone: 'ready',
-        title: '右 🖐️ 轟出星火印！',
+        pose: 'fist', second: 'open', hand: 'right',
+        handLabel: '右 ✊→🖐️', badge: '步驟 4 / 4', tone: 'ready',
+        primaryTag: '右 ✊', secondaryTag: '右 🖐️ 張開', joiner: '→',
+        title: '右拳張開 🖐️ 轟出星火印！',
         label: '命中一次即可完成教學',
       }
-      : {
-        pose: 'open', hand: 'left',
-        handLabel: '左 🖐️', badge: '步驟 4 / 4', tone: 'fire',
-        title: '左 🖐️ 蓄力星火印',
-        label: '蓄力後右 🖐️ 施放',
-      };
+      : selectedFire
+        ? {
+          pose: 'fist', hand: 'right',
+          handLabel: '右 ✊', badge: '步驟 4 / 4', tone: 'fire',
+          title: battle?.isCharging ? '右 ✊ 蓄力中…' : '右 ✊ 握拳蓄力',
+          label: '蓄力後右拳張開 🖐️ 施放',
+        }
+        : {
+          pose: 'open', second: 'fist', hand: 'left',
+          handLabel: '左🖐️＋右✊', badge: '步驟 4 / 4', tone: 'fire',
+          primaryTag: '左 🖐️ 選火', secondaryTag: '右 ✊ 蓄力', joiner: '+',
+          title: '左 🖐️ 選星火 ＋ 右 ✊ 蓄力',
+          label: '蓄力後右拳張開 🖐️ 施放',
+        };
   } else if (newSpellDrill) {
     priority = 3;
-    const { spell, charge } = newSpellDrill;
+    const { spell, charge, phase, aimHover } = newSpellDrill;
     const g = spellGestures[spell];
-    prompt = charge >= 0.65
-      ? {
-        pose: 'open', hand: 'right',
-        handLabel: '右 🖐️', badge: '新法術確認', tone: 'ready',
-        title: `右 🖐️ 施放${SPELLS[spell].name}`,
-        label: '👌 可直接跳過',
-      }
-      : {
-        pose: g.pose, hand: 'left',
-        handLabel: `左 ${g.emoji}`, badge: '新法術解鎖', tone: spell,
-        title: `左 ${g.emoji} ${SPELLS[spell].name}`,
-        label: '蓄滿後右 🖐️ 施放（👌 跳過）',
+    const isSwipeSpell = Boolean(SPELLS[spell]?.allowSwipeCast);
+    if (isSwipeSpell) {
+      const leftSelected = activeInputStance() === spell;
+      prompt = leftSelected
+        ? {
+          pose: 'open', direction: 'both', hand: 'right',
+          handLabel: '右 揮動', badge: '新法術演練', tone: 'ready',
+          title: `右手揮動施放${SPELLS[spell].name}！`,
+          label: '不用握拳，揮動即施放（👌 跳過）',
+        }
+        : {
+          pose: g.pose, second: 'open', secondDirection: 'both', hand: 'left',
+          handLabel: `左 ${g.emoji}＋揮`, badge: '新法術解鎖', tone: spell,
+          primaryTag: `左 ${g.emoji} 選技`, secondaryTag: '右 揮動', joiner: '+',
+          title: `左 ${g.emoji} 選技 ＋ 右手揮動`,
+          label: '不用握拳，揮動即施放（👌 跳過）',
+        };
+    } else if (phase === 'aim') {
+      const holdPct = aimHover?.lane ? Math.min(100, Math.round((aimHover.holdMs / AIM_QTE_HOLD_MS) * 100)) : 0;
+      prompt = {
+        pose: 'point', direction: aimHover?.lane || 'right', hand: 'right',
+        handLabel: '⚡ QTE', badge: '指定方向 1 秒', tone: 'lightning',
+        title: aimHover?.lane ? `右食指持續比住 ${holdPct}%` : '右食指比方向持續 1 秒！',
+        label: '👉／👈／☝️ 持續 1 秒鎖定（👌 跳過）',
       };
+    } else {
+      prompt = charge >= 0.60
+        ? {
+          pose: 'fist', second: 'open', hand: 'right',
+          handLabel: '右 ✊→🖐️', badge: '新法術確認', tone: 'ready',
+          primaryTag: '右 ✊', secondaryTag: '右 🖐️ 張開', joiner: '→',
+          title: `右拳張開施放${SPELLS[spell].name}`,
+          label: SPELLS[spell].requiresAim ? '施放後進入 1 秒方向 QTE（👌 跳過）' : '👌 可直接跳過',
+        }
+        : {
+          pose: g.pose, second: 'fist', hand: 'left',
+          handLabel: `左 ${g.emoji}＋右✊`, badge: '新法術解鎖', tone: spell,
+          primaryTag: `左 ${g.emoji} 選技`, secondaryTag: '右 ✊ 蓄力', joiner: '+',
+          title: `左 ${g.emoji} ${SPELLS[spell].name} ＋ 右 ✊ 蓄力`,
+          label: '蓄滿後右拳張開 🖐️ 施放（👌 跳過）',
+        };
+    }
   } else if (scene === 'redemption' && redemptionBeat === 'signature' && handActive) {
     prompt = {
       pose: 'pinch', hand: 'right',
@@ -3663,11 +3795,14 @@ function updateGestureHint(force = false) {
     } else if (battle.aimingLightning) {
       priority = 3;
       const laneEmoji = battle.bossLane === 'left' ? '👈 左' : battle.bossLane === 'right' ? '👉 右' : '☝️ 中';
+      const holdPct = lightningAimHover.lane
+        ? Math.min(100, Math.round((lightningAimHover.holdMs / AIM_QTE_HOLD_MS) * 100))
+        : 0;
       prompt = {
         pose: 'point', direction: battle.bossLane === 'center' ? 'center' : battle.bossLane, hand: 'right',
-        handLabel: '⚡ 鎖定', badge: '瞬雷方位', tone: 'lightning',
-        title: `右 ${laneEmoji} 瞄準弱點落雷！`,
-        label: '打對本體方位觸發暴擊麻痺',
+        handLabel: '⚡ QTE', badge: '指定方向 1 秒', tone: 'lightning',
+        title: lightningAimHover.lane ? `右食指鎖定中 ${holdPct}%` : `右 ${laneEmoji} 食指比 1 秒！`,
+        label: '右食指持續比住方向 1 秒即落雷',
       };
     } else if (dodgePhases.includes(phase)) {
       // Chapter 4 stability fix: immediate, unified safe-side dodge cue (never hijacked by !pairedHands!)
@@ -3682,25 +3817,50 @@ function updateGestureHint(force = false) {
         secondaryTag: itemReady ? '右 👌 驗件' : '',
         joiner: '或',
         title: `右 ${safeEmoji} 往${safeLabel}閃避！`,
-        label: itemReady ? `抓擊穿透防禦 · 或右 👌 ${itemReady.title}` : '抓擊穿透防禦（滿蓄 🤟 風印可切斷）',
+        label: itemReady ? `抓擊穿透防禦 · 或右 👌 ${itemReady.title}` : '抓擊穿透防禦（左 🤟＋右揮動免握拳切斷）',
       };
     } else if (openingSpell) {
       priority = 2;
-      if (battle.chargeElement === openingSpell && interruptReady) {
+      const g = spellGestures[openingSpell];
+      const openingSwipe = Boolean(SPELLS[openingSpell]?.allowSwipeCast || battle.weapon?.style === 'swipe_burst');
+      if (openingSwipe && battle.chargeElement === openingSpell) {
         prompt = {
-          pose: 'open', hand: 'right',
-          handLabel: '右 🖐️', badge: '⚡ 追擊就緒', tone: 'ready',
-          title: `右 🖐️ 轟出${SPELLS[openingSpell].name}！`,
-          label: '趁破綻立即施放',
+          pose: 'open', direction: 'both', hand: 'right',
+          handLabel: '右 揮動', badge: '🌪️ 揮動追擊', tone: 'ready',
+          title: `右手揮動轟出${SPELLS[openingSpell].name}！`,
+          label: '不用握拳，揮動直接施放',
+        };
+      } else if (battle.chargeElement === openingSpell && interruptReady) {
+        prompt = {
+          pose: 'fist', second: 'open', hand: 'right',
+          handLabel: '右 ✊→🖐️', badge: '⚡ 追擊就緒', tone: 'ready',
+          primaryTag: '右 ✊', secondaryTag: '右 🖐️ 張開', joiner: '→',
+          title: `右拳張開轟出${SPELLS[openingSpell].name}！`,
+          label: SPELLS[openingSpell].requiresAim ? '施放後右食指 1 秒指定方向' : '趁破綻右拳張開施放',
+        };
+      } else if (battle.chargeElement === openingSpell && battle.isCharging) {
+        prompt = {
+          pose: 'fist', second: 'open', hand: 'right',
+          handLabel: '右 ✊→🖐️', badge: `追擊 ${SPELLS[openingSpell].name}`, tone: openingSpell,
+          primaryTag: '右 ✊ 蓄力中', secondaryTag: '右 🖐️ 施放', joiner: '→',
+          title: `右 ✊ 蓄力 → 張開 🖐️ 追擊`,
+          label: `已選${SPELLS[openingSpell].name}`,
+        };
+      } else if (openingSwipe) {
+        prompt = {
+          pose: g.pose, second: 'open', secondDirection: 'both', hand: 'left',
+          handLabel: `左 ${g.emoji}＋揮`, badge: `追擊 ${SPELLS[openingSpell].name}`, tone: openingSpell,
+          primaryTag: `左 ${g.emoji} 選技`, secondaryTag: '右 揮動', joiner: '+',
+          title: `左 ${g.emoji} ＋ 右手揮動追擊`,
+          label: '不用握拳，揮動直接施放',
         };
       } else {
-        const g = spellGestures[openingSpell];
         prompt = {
-          pose: g.pose, hand: 'left',
-          handLabel: `左 ${g.emoji}`,
-          badge: `追擊 ${SPELLS[openingSpell].name}`, tone: openingSpell,
-          title: `左 ${g.emoji} ${SPELLS[openingSpell].name}`,
-          label: '蓄滿後右 🖐️ 追擊',
+          pose: g.pose, second: 'fist', hand: 'left',
+          handLabel: `左 ${g.emoji}＋右✊`, badge: `追擊 ${SPELLS[openingSpell].name}`, tone: openingSpell,
+          primaryTag: `左 ${g.emoji} 選技`, secondaryTag: '右 ✊ 蓄力', joiner: '+',
+          title: `左 ${g.emoji} ＋ 右 ✊ 蓄力`,
+          label: '蓄力後右拳張開 🖐️ 追擊',
         };
       }
     } else if (itemReady) {
@@ -3719,52 +3879,101 @@ function updateGestureHint(force = false) {
         pose: g.pose, hand: 'left',
         handLabel: `左 ${g.emoji}`,
         badge: '免疫換招', tone: suggestedSpell,
-        title: `左 ${g.emoji} 改用${SPELLS[suggestedSpell].name}`,
+        title: `左 ${g.emoji} 改選${SPELLS[suggestedSpell].name}`,
         label: `免疫${SPELLS[battle.immunity].name}`,
+      };
+    } else if (battle.canSwipeCast && !battle.isCharging) {
+      priority = 2;
+      const spec = SPELLS[battle.chargeElement];
+      prompt = {
+        pose: 'open', direction: 'both', hand: 'right',
+        handLabel: '右 揮動',
+        badge: '🌪️ 揮動即施放', tone: 'ready',
+        title: `右手揮動施放${spec?.name || '法術'}！`,
+        label: '不用握拳，偵測揮動即施放',
       };
     } else if (interruptReady) {
       priority = 2;
       const spec = SPELLS[battle.chargeElement];
       prompt = {
-        pose: 'open', hand: 'right',
-        handLabel: spec?.allowSwipeCast ? '右 🖐️/揮' : '右 🖐️',
+        pose: 'fist', second: 'open', hand: 'right',
+        handLabel: '右 ✊→🖐️',
         badge: '⚡ 破招就緒', tone: 'ready',
-        title: spec?.requiresAim ? `右 🖐️ 鎖定${spec.name}方位！` : `右 🖐️ 施放${spec?.name || '法術'}！`,
-        label: '可打斷敵方聚氣',
+        primaryTag: '右 ✊', secondaryTag: '右 🖐️ 張開', joiner: '→',
+        title: spec?.requiresAim ? `右拳張開 → 開啟方向 QTE！` : `右拳張開施放${spec?.name || '法術'}！`,
+        label: spec?.requiresAim ? '施放後右食指比方向 1 秒落雷' : '可打斷敵方聚氣',
       };
+    } else if (battle.chargeElement !== 'none' && SPELLS[battle.chargeElement]) {
+      if (battle.isCharging) priority = 2;
+      const spec = SPELLS[battle.chargeElement];
+      prompt = battle.isCharging
+        ? {
+          pose: 'fist', second: 'open', hand: 'right',
+          handLabel: '右 ✊→🖐️', badge: '蓄力中', tone: battle.chargeElement,
+          primaryTag: '右 ✊ 蓄力', secondaryTag: '右 🖐️ 張開', joiner: '→',
+          title: `右 ✊ 蓄力${spec.name}…`,
+          label: spec.requiresAim ? '張開後右食指 1 秒指定方向' : '蓄滿後右拳張開 🖐️ 施放',
+        }
+        : {
+          pose: 'fist', hand: 'right',
+          handLabel: '右 ✊', badge: '握拳蓄力', tone: battle.chargeElement,
+          title: `右 ✊ 握拳蓄力${spec.name}`,
+          label: '蓄力後右拳張開 🖐️ 施放',
+        };
     } else if (phase === 'windup' || phase === 'counter') {
       const g = spellGestures[suggestedSpell];
-      prompt = {
-        pose: g.pose, hand: 'left',
-        handLabel: `左 ${g.emoji}`,
-        badge: suggestedSpell === battle.weakness ? '弱點推薦' : '蓄力破招', tone: suggestedSpell,
-        title: `左 ${g.emoji} ${SPELLS[suggestedSpell].name}`,
-        label: '來不及則左 ✊ 完美格擋',
-      };
+      const useSwipe = Boolean(SPELLS[suggestedSpell]?.allowSwipeCast || battle.weapon?.style === 'swipe_burst');
+      prompt = useSwipe
+        ? {
+          pose: g.pose, second: 'open', secondDirection: 'both', hand: 'left',
+          handLabel: `左 ${g.emoji}＋揮`,
+          badge: suggestedSpell === battle.weakness ? '弱點推薦' : '揮動破招', tone: suggestedSpell,
+          primaryTag: `左 ${g.emoji} 選技`, secondaryTag: '右 揮動', joiner: '+',
+          title: `左 ${g.emoji} ＋ 右手揮動施放`,
+          label: '免握拳揮動 · 來不及則左 ✊ 格擋',
+        }
+        : {
+          pose: g.pose, second: 'fist', hand: 'left',
+          handLabel: `左 ${g.emoji}＋右✊`,
+          badge: suggestedSpell === battle.weakness ? '弱點推薦' : '蓄力破招', tone: suggestedSpell,
+          primaryTag: `左 ${g.emoji} 選技`, secondaryTag: '右 ✊ 蓄力', joiner: '+',
+          title: `左 ${g.emoji} ${SPELLS[suggestedSpell].name} ＋ 右 ✊ 蓄力`,
+          label: '右拳張開 🖐️ 施放 · 來不及左 ✊ 格擋',
+        };
     } else if (phase === 'staggered' || phase === 'exposed') {
       const spell = battle.chargeElement !== 'none' ? battle.chargeElement : suggestedSpell;
       const g = spellGestures[spell];
-      prompt = {
-        pose: g.pose, hand: 'left',
-        handLabel: `左 ${g.emoji}`, badge: '✦ 破防爆發', tone: 'ready',
-        title: `左 ${g.emoji} 蓄力 → 右 🖐️ 痛擊`,
-        label: `推薦 ${SPELLS[spell].name}`,
-      };
+      const useSwipe = Boolean(SPELLS[spell]?.allowSwipeCast || battle.weapon?.style === 'swipe_burst');
+      prompt = useSwipe
+        ? {
+          pose: g.pose, second: 'open', secondDirection: 'both', hand: 'left',
+          handLabel: `左 ${g.emoji}＋揮`, badge: '✦ 破防爆發', tone: 'ready',
+          primaryTag: `左 ${g.emoji} 選技`, secondaryTag: '右 揮動', joiner: '+',
+          title: `左 ${g.emoji} ＋ 右揮動痛擊`,
+          label: `免握拳施放 ${SPELLS[spell].name}`,
+        }
+        : {
+          pose: g.pose, second: 'fist', hand: 'left',
+          handLabel: `左 ${g.emoji}＋右✊`, badge: '✦ 破防爆發', tone: 'ready',
+          primaryTag: `左 ${g.emoji} 選技`, secondaryTag: '右 ✊ 蓄力', joiner: '+',
+          title: `左 ${g.emoji} ＋ 右 ✊蓄→🖐️放`,
+          label: `推薦 ${SPELLS[spell].name}`,
+        };
     } else if (stream && !pairedHands && (trackedHands.left || trackedHands.right)) {
       // Quiet low-priority reminder only during idle/recover so it NEVER hijacks dodge/cast cues!
       prompt = {
         pose: 'fist', second: 'open', hand: 'left', secondHand: 'right',
         handLabel: '🙌', badge: '雙手分工', tone: 'nav',
-        primaryTag: '左選技/✊盾', secondaryTag: '右🖐️施放', joiner: '+',
+        primaryTag: '左選技/✊盾', secondaryTag: '右✊蓄→🖐️放', joiner: '+',
         title: '雙手入鏡更好操作',
-        label: '左蓄力防禦 · 右施放實物',
+        label: '左手選技 · 右拳蓄力張開施放',
       };
     } else {
       prompt = {
         pose: 'fist', hand: 'left',
         handLabel: '左 ✊', badge: '備戰', tone: 'guard',
         title: '左 ✊ 防禦待機',
-        label: '👌👌 變身手冊',
+        label: '左選技 ＋ 右✊蓄→🖐️放',
       };
     }
   }
@@ -4209,28 +4418,71 @@ function activeInputStance() {
   return 'idle';
 }
 
+function resetAimHover() {
+  return { lane: null, since: 0, lastSeenAt: 0, lastTickAt: 0, holdMs: 0 };
+}
+
+function readRightIndexLane(pointer, aspect) {
+  if (!pointer || pointer.pose !== 'point') return null;
+  const pt = pointingTarget(pointer, aspect);
+  if (pt === 'left' || pt === 'right') return pt;
+  if (pt === 'up' || pt === 'center') return 'center';
+  return null;
+}
+
+function stepDirectionalQte(hover, pointer, aspect, now) {
+  const lane = readRightIndexLane(pointer, aspect);
+  if (lane) {
+    if (lane !== hover.lane) {
+      hover.lane = lane;
+      hover.since = now;
+      hover.lastSeenAt = now;
+      hover.lastTickAt = now;
+      hover.holdMs = 0;
+      playGestureSfx('aim-lock', { pan: lane === 'left' ? -0.6 : lane === 'right' ? 0.6 : 0 });
+    } else {
+      hover.lastSeenAt = now;
+      hover.holdMs = Math.min(AIM_QTE_HOLD_MS, now - hover.since);
+      if (now - hover.lastTickAt >= 250) {
+        hover.lastTickAt = now;
+        playGestureSfx('hold-tick', { progress: hover.holdMs / AIM_QTE_HOLD_MS });
+      }
+    }
+  } else if (hover.lane && now - hover.lastSeenAt > AIM_MISS_GRACE_MS) {
+    hover.lane = null;
+    hover.since = 0;
+    hover.lastSeenAt = 0;
+    hover.lastTickAt = 0;
+    hover.holdMs = 0;
+  }
+  return Boolean(hover.lane && hover.holdMs >= AIM_QTE_HOLD_MS);
+}
+
 function castChargedSpell({ viaSwipe = false } = {}) {
   if (!battle || manuscript.open || game.dataset.speaker || vnSession || arenaIntroLock || document.body.dataset.screen !== 'fight') return false;
-  if (battle.charge < 0.08) return false;
+  if (!viaSwipe && battle.charge < 0.08) return false;
   const castResult = battle.releaseCast({ viaSwipe });
   if (castResult === 'aiming') {
-    lightningAimHover = { lane: null, since: 0 };
+    rightCastFsm = { charging: false, armedUntil: 0 };
+    lightningAimHover = resetAimHover();
     playGestureSfx('aim-start');
     syncCombatHud();
     updateGestureHint(true);
     return true;
   }
   if (castResult) {
+    rightCastFsm = { charging: false, armedUntil: 0 };
     spellCastSeq++;
     renderFight();
     syncCombatHud();
+    updateGestureHint(true);
   }
   return Boolean(castResult);
 }
 
 function fireLightningAtLane(lane) {
   if (!battle?.aimingLightning) return false;
-  lightningAimHover = { lane: null, since: 0 };
+  lightningAimHover = resetAimHover();
   const ok = battle.confirmLightningAim(lane);
   if (ok) {
     spellCastSeq++;
@@ -4530,41 +4782,68 @@ function handleGestures(hands, gestures, now, aspect) {
 
   // Subsequent Chapters New-Spell Quick Check
   if (newSpellDrill) {
-    const rightPose = trackedHands.right?.pose || 'rest';
+    const right = trackedHands.right;
+    const rightPose = right?.pose || 'rest';
+    const rightSwipe = right?.swipe || null;
+    const spec = SPELLS[newSpellDrill.spell];
     if (now >= readyAt && gestures.includes('pinch')) {
       playGestureSfx('ok');
+      rightCastFsm = { charging: false, armedUntil: 0 };
       finishNewSpellDrill(true);
       prevRightPose = rightPose;
       return;
     }
-    if (newSpellDrill.charge >= 0.65 && rightPose === 'open' && prevRightPose !== 'open') {
-      finishNewSpellDrill(false);
+    if (spec?.allowSwipeCast) {
+      if (activeInputStance() === newSpellDrill.spell && rightSwipe) {
+        finishNewSpellDrill(false);
+      }
+      prevRightPose = rightPose;
+      return;
+    }
+    if (newSpellDrill.phase === 'aim') {
+      const locked = stepDirectionalQte(newSpellDrill.aimHover, right, aspect, now);
+      updateTutorialBanner();
+      updateGestureHint();
+      if (locked) {
+        finishNewSpellDrill(false);
+      }
+      prevRightPose = rightPose;
+      return;
+    }
+    const leftMatched = activeInputStance() === newSpellDrill.spell;
+    if (rightPose === 'fist' && leftMatched) {
+      rightCastFsm.charging = true;
+      rightCastFsm.armedUntil = now + RIGHT_FIST_RELEASE_WINDOW_MS;
+    } else {
+      rightCastFsm.charging = false;
+      if (rightPose === 'pinch') rightCastFsm.armedUntil = 0;
+    }
+    if (newSpellDrill.charge >= 0.60 && rightPose === 'open' && prevRightPose !== 'open' && now <= rightCastFsm.armedUntil) {
+      rightCastFsm = { charging: false, armedUntil: 0 };
+      if (spec?.requiresAim) {
+        newSpellDrill.phase = 'aim';
+        newSpellDrill.aimHover = resetAimHover();
+        playGestureSfx('aim-start');
+        updateTutorialBanner();
+        updateGestureHint(true);
+      } else {
+        finishNewSpellDrill(false);
+      }
     }
     prevRightPose = rightPose;
     return;
   }
 
-  // Lightning Directional Aim Mode: point 👉 / 👈 / ☝️ with right hand to drop targeted lightning!
+  // Directional QTE Mode (after casting requiresAim spell): right index finger pointing for 1 second locks direction!
   if (battle.aimingLightning) {
-    const pointer = trackedHands.right || hands[0];
-    let lane = null;
-    if (pointer) {
-      const pt = pointingTarget(pointer, aspect);
-      if (pt === 'left' || pt === 'right') lane = pt;
-      else if (pt === 'up' || pt === 'center') lane = 'center';
-      else if (pointer.pose === 'point' || pointer.pose === 'open') {
-        const mx = 1 - pointer.x;
-        lane = mx < 0.36 ? 'left' : mx > 0.64 ? 'right' : 'center';
-      }
-    }
-    if (lane !== lightningAimHover.lane) {
-      lightningAimHover = { lane, since: now };
-      if (lane) playGestureSfx('aim-lock', { pan: lane === 'left' ? -0.6 : lane === 'right' ? 0.6 : 0 });
-    }
-    const lockMs = battle.weapon?.style === 'prism_focus' ? 120 : 210;
-    if (lane && now - lightningAimHover.since >= lockMs) {
+    const pointer = trackedHands.right;
+    const locked = stepDirectionalQte(lightningAimHover, pointer, aspect, now);
+    battle.aimingLightning.hoveredLane = lightningAimHover.lane;
+    battle.aimingLightning.holdMs = lightningAimHover.holdMs;
+    if (locked && lightningAimHover.lane) {
+      battle.aimingLightning.lockedLane = lightningAimHover.lane;
       castCooldownUntil = now + 450;
-      fireLightningAtLane(lane);
+      fireLightningAtLane(lightningAimHover.lane);
     }
     prevRightPose = trackedHands.right?.pose || 'rest';
     return;
@@ -4572,12 +4851,16 @@ function handleGestures(hands, gestures, now, aspect) {
 
   const right = trackedHands.right;
   const rightPose = right?.pose || 'rest';
+  const rightSwipe = right?.swipe || null;
   if (rightPose !== 'pinch') {
     rightPinchSince = null;
     rightPinchUsed = false;
   }
   const mayUseItem = now >= readyAt && now >= consumableCooldownUntil && battle.canUseItem && !tutorialPhase;
-  if (rightPose === 'pinch') rightPinchSince ??= now;
+  if (rightPose === 'pinch') {
+    rightPinchSince ??= now;
+    rightCastFsm = { charging: false, armedUntil: 0 };
+  }
   if (mayUseItem && rightPinchSince !== null && !rightPinchUsed && now - rightPinchSince >= 230) {
     rightPinchUsed = true;
     prevRightPose = rightPose;
@@ -4586,15 +4869,26 @@ function handleGestures(hands, gestures, now, aspect) {
     return;
   }
 
+  // Right-hand fist charging FSM: fist arms release, fist -> open casts!
+  const hasSelectedSpell = battle.chargeElement !== 'none' && !battle.guarding;
+  if (rightPose === 'fist' && hasSelectedSpell) {
+    rightCastFsm.charging = true;
+    rightCastFsm.armedUntil = now + RIGHT_FIST_RELEASE_WINDOW_MS;
+  } else {
+    rightCastFsm.charging = false;
+  }
+
   const dodging = dodgePhases.includes(battle.phase);
   handlePointing(hands, now, aspect);
   if (dodging) {
     const safeSide = battle.aim === 'left' ? 'right' : 'left';
-    // Allow high-charge Wind cast/swipe to slice incoming grab!
-    if (battle.chargeElement === 'wind' && battle.charge >= 0.45 && now >= castCooldownUntil
-      && ((rightPose === 'open' && prevRightPose !== 'open') || gestures.includes('left') || gestures.includes('right'))) {
+    // Allow Wind swipe (no fist needed!) or fist->open charged Wind to slice incoming grab
+    const windSwipeSever = battle.chargeElement === 'wind' && Boolean(rightSwipe);
+    const windOpenSever = battle.chargeElement === 'wind' && battle.charge >= 0.45
+      && rightPose === 'open' && prevRightPose !== 'open' && now <= rightCastFsm.armedUntil;
+    if (now >= castCooldownUntil && (windSwipeSever || windOpenSever)) {
       castCooldownUntil = now + 420;
-      castChargedSpell({ viaSwipe: true });
+      castChargedSpell({ viaSwipe: windSwipeSever });
       prevRightPose = rightPose;
       return;
     }
@@ -4611,17 +4905,17 @@ function handleGestures(hands, gestures, now, aspect) {
     return;
   }
 
-  // Swipe cast for Wind spell OR Gale Blade weapon!
-  const swiped = gestures.includes('left') || gestures.includes('right');
-  const canSwipeCast = battle.chargeElement === 'wind' || battle.weapon?.style === 'swipe_burst';
-  if (swiped && canSwipeCast && battle.charge >= 0.12 && now >= castCooldownUntil) {
+  // Swipe cast: NO fist needed — detecting right-hand swipe immediately casts swipe-enabled skills!
+  if (rightSwipe && battle.canSwipeCast && now >= castCooldownUntil) {
     castCooldownUntil = now + (battle.weapon?.style === 'swipe_burst' ? 320 : 420);
     castChargedSpell({ viaSwipe: true });
     prevRightPose = rightPose;
     return;
   }
 
-  if (battle.charge >= 0.12 && rightPose === 'open' && prevRightPose !== 'open' && now >= castCooldownUntil) {
+  // Standard cast: Right fist -> Right open (tolerating brief neutral transition frames within RIGHT_FIST_RELEASE_WINDOW_MS)
+  if (battle.charge >= 0.08 && rightPose === 'open' && prevRightPose !== 'open'
+    && now <= rightCastFsm.armedUntil && now >= castCooldownUntil) {
     castCooldownUntil = now + 450;
     castChargedSpell();
   }
@@ -4830,19 +5124,39 @@ function frame(now) {
       lastFrame = now;
       if (dt > 0 && !emerging) {
         if (newSpellDrill) {
-          const leftHand = trackedHands.left;
-          const matchPose = spellGestures[newSpellDrill.spell]?.pose;
-          const isHolding = Boolean(holdInput[newSpellDrill.spell])
-            || (leftHand?.pose === matchPose && (newSpellDrill.spell !== 'water' || pointingTarget(leftHand, video.videoWidth / video.videoHeight) === 'up'));
-          if (isHolding) {
-            newSpellDrill.charge = Math.min(1, newSpellDrill.charge + dt / (SPELLS[newSpellDrill.spell].chargeSec * 900));
-          } else {
-            newSpellDrill.charge = Math.max(0, newSpellDrill.charge - dt / 2400);
+          const spec = SPELLS[newSpellDrill.spell];
+          if (newSpellDrill.phase === 'aim') {
+            if (newSpellDrill.aimHover?.lane && trackedHands.right?.pose === 'point') {
+              newSpellDrill.aimHover.holdMs = Math.min(AIM_QTE_HOLD_MS, now - newSpellDrill.aimHover.since);
+              if (newSpellDrill.aimHover.holdMs >= AIM_QTE_HOLD_MS) {
+                finishNewSpellDrill(false);
+              }
+            }
+          } else if (!spec?.allowSwipeCast) {
+            const leftSelected = activeInputStance() === newSpellDrill.spell;
+            const rightFist = trackedHands.right?.pose === 'fist';
+            if (leftSelected && rightFist) {
+              newSpellDrill.charge = Math.min(1, newSpellDrill.charge + dt / (spec.chargeSec * 900));
+            } else if (now > rightCastFsm.armedUntil) {
+              newSpellDrill.charge = Math.max(0, newSpellDrill.charge - dt / 2400);
+            }
           }
           updateTutorialBanner();
           updateGestureHint();
         } else if (tutorialPhase !== 'dual-logic') {
-          battle.setLeftStance(activeInputStance(), dt);
+          const rightCharging = trackedHands.right?.pose === 'fist';
+          const rightArmed = rightCastFsm.charging || now <= rightCastFsm.armedUntil;
+          battle.setLeftStance(activeInputStance(), dt, { rightCharging, rightArmed });
+          if (battle.aimingLightning && lightningAimHover.lane && trackedHands.right?.pose === 'point') {
+            lightningAimHover.holdMs = Math.min(AIM_QTE_HOLD_MS, now - lightningAimHover.since);
+            battle.aimingLightning.hoveredLane = lightningAimHover.lane;
+            battle.aimingLightning.holdMs = lightningAimHover.holdMs;
+            if (lightningAimHover.holdMs >= AIM_QTE_HOLD_MS) {
+              battle.aimingLightning.lockedLane = lightningAimHover.lane;
+              castCooldownUntil = now + 450;
+              fireLightningAtLane(lightningAimHover.lane);
+            }
+          }
           battle.tick(dt);
           if (tutorialPhase === 'guard-drill' || tutorialPhase === 'cast-drill') {
             updateTutorialBanner();
@@ -4972,7 +5286,12 @@ $('#btn-showcase-retake')?.addEventListener('click', () => retakeShowcase());
 // Lightning directional lane click fallback
 lightningLanes?.addEventListener('click', (event) => {
   const btn = event.target.closest('.lane-beacon');
-  if (btn?.dataset.lane) fireLightningAtLane(btn.dataset.lane);
+  if (!btn?.dataset.lane) return;
+  if (newSpellDrill?.phase === 'aim') {
+    finishNewSpellDrill(false);
+    return;
+  }
+  fireLightningAtLane(btn.dataset.lane);
 });
 
 // Collapsed top-right system popover menu sync
