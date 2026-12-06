@@ -1,0 +1,17 @@
+node_modules
+.env
+.env.*
+!.env.example
+.git
+.github
+magical-girl-art
+video-keyframes
+README.md
+*.log
+.DS_Store
+Thumbs.db
+Dockerfile
+.dockerignore
+compose.yaml
+compose.*.yaml
+pnpm-lock.yaml
