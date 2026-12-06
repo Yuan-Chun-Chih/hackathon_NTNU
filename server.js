@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { GAME_TITLE, sceneFrames, chapters, finalChapter } from './public/campaign.js';
 import { SPELLS } from './public/battle.js';
@@ -8,6 +9,17 @@ import { BGM_TRACKS, SFX_MAP, VOICE_MAP } from './public/audioEngine.js';
 const port = Number(process.env.PORT || 4173);
 const apiKey = process.env.GEMINI_API_KEY?.trim();
 const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const assetVersion = (() => {
+  const hash = createHash('sha256');
+  for (const file of [
+    'public/index.html', 'public/style.css', 'public/app.js', 'public/battle.js',
+    'public/campaign.js', 'public/item-traits.js', 'public/audioEngine.js',
+    'public/storage.js', 'public/hands.js', 'public/effects.js',
+  ]) {
+    try { hash.update(readFileSync(new URL(`./${file}`, import.meta.url))); } catch { /* ignore */ }
+  }
+  return hash.digest('hex').slice(0, 10);
+})();
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
@@ -482,7 +494,28 @@ async function handleRequest(req, res) {
     const asset = assets.get(path);
     if (!asset || !['GET', 'HEAD'].includes(req.method)) return sendJson(res, 404, { error: '找不到頁面。' });
     const [name, contentType] = asset;
-    const data = await readFile(new URL(`./public/${name}`, import.meta.url));
+    let data = await readFile(new URL(`./public/${name}`, import.meta.url));
+    if (name === 'index.html') {
+      const html = data.toString('utf8')
+        .replace('href="/style.css"', `href="/style.css?v=${assetVersion}"`)
+        .replace('src="/app.js"', `src="/app.js?v=${assetVersion}"`);
+      data = Buffer.from(html, 'utf8');
+    }
+    const isAppCode = contentType.startsWith('text/html')
+      || contentType.startsWith('text/css')
+      || contentType.startsWith('text/javascript');
+    const etag = `"${createHash('sha1').update(data).digest('hex').slice(0, 16)}"`;
+    const cacheHeaders = isAppCode
+      ? {
+        'Cache-Control': 'no-cache, must-revalidate',
+        'CDN-Cache-Control': 'no-store',
+        'Cloudflare-CDN-Cache-Control': 'no-store',
+        ETag: etag,
+      }
+      : {
+        'Cache-Control': 'public, max-age=86400',
+        ETag: etag,
+      };
     const rangeHeader = req.headers.range;
     if (rangeHeader && contentType.startsWith('video/')) {
       const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
@@ -496,13 +529,19 @@ async function handleRequest(req, res) {
             'Content-Length': chunk.length,
             'Content-Range': `bytes ${start}-${end}/${data.length}`,
             'Accept-Ranges': 'bytes',
+            ...cacheHeaders,
           });
           res.end(req.method === 'HEAD' ? undefined : chunk);
           return;
         }
       }
     }
-    const headers = { 'Content-Type': contentType, 'Content-Length': data.length };
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, cacheHeaders);
+      res.end();
+      return;
+    }
+    const headers = { 'Content-Type': contentType, 'Content-Length': data.length, ...cacheHeaders };
     if (contentType.startsWith('video/')) headers['Accept-Ranges'] = 'bytes';
     res.writeHead(200, headers);
     res.end(req.method === 'HEAD' ? undefined : data);
