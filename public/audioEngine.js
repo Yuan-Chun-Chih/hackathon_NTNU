@@ -8,10 +8,11 @@ export const BGM_TRACKS = {
   prologue: 'bgm-prologue.wav',
   tutorial: 'bgm-prologue.wav',
   bells: 'bgm-belfry.wav',
-  flood: 'bgm-archive.wav',
+  flood: 'bgm-flood.wav',
   mirror: 'bgm-mirror.wav',
   archive: 'bgm-archive.wav',
-  surety: 'bgm-mirror.wav',
+  surety: 'bgm-kyubey.wav',
+  morning: 'bgm-morning.wav',
 };
 
 export const SFX_MAP = {
@@ -29,11 +30,26 @@ export const SFX_MAP = {
   evade: 'sfx-evade-right.wav',
   echo: 'sfx-echo.wav',
   sidestep: 'sfx-echo.wav',
+  popup: 'sfx-popup.wav',
   miss: 'sfx-miss.wav',
   'grab-left': 'sfx-miss.wav',
   'grab-right': 'sfx-miss.wav',
   won: 'sfx-clear.wav',
   clear: 'sfx-clear.wav',
+};
+
+export const VOICE_MAP = {
+  'kyubey-welcome': 'voice/v-kyubey-welcome.wav',
+  'kyubey-shortage': 'voice/v-kyubey-shortage.wav',
+  'kyubey-registered': 'voice/v-kyubey-registered.wav',
+  'kyubey-boss': 'voice/v-kyubey-boss.wav',
+  'kyubey-lastwords': 'voice/v-kyubey-lastwords.wav',
+  'kyubey-egg': 'voice/v-kyubey-egg.wav',
+  'tutorial-open': 'voice/v-tutorial-open.wav',
+  'bells-open': 'voice/v-bells-open.wav',
+  'flood-open': 'voice/v-flood-open.wav',
+  'mirror-open': 'voice/v-mirror-open.wav',
+  'archive-open': 'voice/v-archive-open.wav',
 };
 
 export class AbyssalAudioEngine {
@@ -55,8 +71,12 @@ export class AbyssalAudioEngine {
     this.muted = false;
     this.bgmVolume = 0.72;
     this.sfxVolume = 0.92;
+    this.voiceVolume = 1.0;
     this.ducked = false;
     this.phase = 'idle';
+    this.voiceBus = null;
+    this.activeVoice = null;
+    this.voiceRevision = 0;
   }
 
   async unlock() {
@@ -82,10 +102,14 @@ export class AbyssalAudioEngine {
       this.sfxBus = this.ctx.createGain();
       this.sfxBus.gain.value = this.sfxVolume;
 
+      this.voiceBus = this.ctx.createGain();
+      this.voiceBus.gain.value = this.voiceVolume;
+
       this.bgmBus.connect(this.bgmFilter);
       this.bgmFilter.connect(limiter);
       this.setPhase(this.phase);
       this.sfxBus.connect(limiter);
+      this.voiceBus.connect(limiter);
       limiter.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
 
@@ -272,6 +296,56 @@ export class AbyssalAudioEngine {
     }
 
     source.start(now);
+  }
+
+  stopVoice() {
+    ++this.voiceRevision;
+    if (!this.activeVoice) return;
+    const prev = this.activeVoice;
+    this.activeVoice = null;
+    try {
+      prev.source.onended = null;
+      prev.source.stop();
+      prev.source.disconnect();
+      prev.gain.disconnect();
+    } catch {
+      // Ignore already stopped
+    }
+    prev.onEnded?.(true);
+  }
+
+  async playVoice(key, { gainScale = 1.0, onEnded } = {}) {
+    const filename = VOICE_MAP[key];
+    if (!filename || this.muted) return false;
+    this.stopVoice();
+    const rev = this.voiceRevision;
+    const buffer = await this.loadBuffer(filename);
+    if (this.muted || rev !== this.voiceRevision || !this.voiceBus) return false;
+
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(gainScale, now);
+    source.connect(gain);
+    gain.connect(this.voiceBus);
+
+    const entry = { source, gain, onEnded };
+    this.activeVoice = entry;
+    source.onended = () => {
+      if (this.activeVoice === entry) this.activeVoice = null;
+      try {
+        source.disconnect();
+        gain.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+      onEnded?.(false);
+    };
+    source.start(now);
+    return true;
   }
 
   getStereoLevels() {

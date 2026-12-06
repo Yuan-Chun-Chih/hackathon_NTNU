@@ -12,7 +12,7 @@ export const effects = {
     title: '側翼誘導',
     windup: 2150,
     opening: 1200,
-    hint: '左手蓄力轟擊或以實物誘餌打斷守衛；若握雙拳可大幅減傷格擋。',
+    hint: '左手蓄力轟擊或以日常實物誘餌打斷敵方；若握雙拳可大幅減傷格擋。',
   },
   veil: {
     title: '遮蔽鎖定',
@@ -138,7 +138,7 @@ export class Battle {
     if (this.chapter.id !== 'surety' || this.originalUsed || this.mechanic !== 'sidestep'
       || !this.unlocked.has('wind') || !['sidestep-cue', 'sidestep'].includes(this.phase)) return null;
     return { original: true, spell: 'wind', fx: 'veil', title: '用原件卡住續約',
-      detail: '開場的原件卡在契約帶之間。Q 比伸手拉紙，露出撤回印記。',
+      detail: '黑觸手纏住開場的原件，一瞬間打了結，露出撤回印記。',
       durationMs: 4300, damageBonus: .60 };
   }
 
@@ -256,7 +256,7 @@ export class Battle {
         if (this.chapter.mechanic === 'reforge' && this.bossHp <= this.bossMaxHp * 0.5 && !this.reforged) {
           this.transition('reforge');
         } else {
-          this.transition('recover', 'none', '守衛勉強穩住身形。');
+          this.transition('recover', 'none', '敵方勉強穩住身形。');
         }
       }
       return;
@@ -269,18 +269,18 @@ export class Battle {
     } else if (this.phase === 'sidestep-cue' && this.elapsed >= 480) {
       this.transition('sidestep');
     } else if (this.phase === 'sidestep' && this.elapsed >= 1900) {
-      const attack = this.act ? 'Q 比的自動續約帶' : '一次過件使魔的收件手';
+      const attack = this.act ? 'Q 比的黑觸手' : '一次過件使魔的收件手';
       this.receiveBossHit(`${attack}打斷了蓄力！`, `grab-${this.aim}`, 24);
     } else if (this.phase === 'windup' && this.elapsed >= this.windupDuration()) {
       this.transition('counter');
     } else if (this.phase === 'counter' && this.elapsed >= (effects[this.effect]?.opening || 980) + this.bonuses.openingExtra) {
       if (this.chapter.mechanic === 'tutorial') {
-        this.transition('recover', 'none', '試煉幻影收起法印（教學關不會扣血）——繼續蓄力或使用實物即可！');
+        this.transition('recover', 'none', '稻草偶揮空了（試煉關卡不會扣血）——繼續蓄力或使用實物吧！');
       } else {
         this.receiveBossHit(`${this.chapter.enemy}的攻擊落下！`, 'miss', 22);
       }
     } else if (this.phase === 'exposed' && this.elapsed >= (this.itemOpening?.durationMs ?? 3300) + this.bonuses.exposedExtra) {
-      this.transition('recover', 'none', '實物造成的破綻已消失，守衛重新鎖定。');
+      this.transition('recover', 'none', '實物造成的破綻已消失，對方重新鎖定目標。');
     } else if (this.phase === 'recover' && this.elapsed >= 1100) {
       if (this.chapter.mechanic === 'reforge' && this.bossHp <= this.bossMaxHp * 0.5 && !this.reforged) {
         this.transition('reforge');
@@ -303,7 +303,7 @@ export class Battle {
       this.fx = 'resist';
       this.lastDamageDealt = 0;
       this.detail = this.phase === 'echo' ? '法術穿過假影。等本體回正再施放。'
-        : `守衛擋下了${spec.name}。換一道法術。`;
+        : `對方擋下了${spec.name}。換一道法術。`;
       return true;
     }
     const ratio = Math.max(0.12, this.charge);
@@ -407,12 +407,12 @@ export class Battle {
       this.exposeWithItem(tactic);
     } else if (spec.interrupts && ['windup', 'counter'].includes(this.phase)) {
       this.staggerDurationMs = spec.stunMs || 2200;
-      this.transition('staggered', spec.fxKind, '實物打偏了起手式。趁守衛站穩前施法。');
+      this.transition('staggered', spec.fxKind, '實物打偏了起手式。趁敵人站穩前補上法術！');
     } else {
       this.fx = spec.fxKind;
       const benefits = [heal > 0 && `回復 ${heal} 生命`, spec.shieldMs > 0 && '護盾展開',
         spec.chargeBoostMs > 0 && '加快蓄力', spec.kind === 'steam_douse' && '浸濕敵人'].filter(Boolean);
-      this.detail = benefits.length ? `實物共鳴：${benefits.join('、')}。` : '實物已引動。等守衛蓄力時用它，可以打偏攻擊。';
+      this.detail = benefits.length ? `實物共鳴：${benefits.join('、')}。` : '實物已引動。等敵人聚氣時拿出來，可以強制打斷。';
     }
 
     return true;

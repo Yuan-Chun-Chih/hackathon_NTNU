@@ -1,8 +1,9 @@
 import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { GAME_TITLE, sceneFrames, chapters, finalChapter } from './public/campaign.js';
 import { SPELLS } from './public/battle.js';
-import { BGM_TRACKS, SFX_MAP } from './public/audioEngine.js';
+import { BGM_TRACKS, SFX_MAP, VOICE_MAP } from './public/audioEngine.js';
 
 const port = Number(process.env.PORT || 4173);
 const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -34,7 +35,7 @@ const assets = new Map([
   ['/assets/holding-hand.webp', ['assets/holding-hand.webp', 'image/webp']],
   ['/assets/ember-elf.webp', ['assets/ember-elf.webp', 'image/webp']],
 ]);
-for (const file of new Set([...Object.values(BGM_TRACKS), ...Object.values(SFX_MAP)])) {
+for (const file of new Set([...Object.values(BGM_TRACKS), ...Object.values(SFX_MAP), ...Object.values(VOICE_MAP)])) {
   assets.set(`/audio/${file}`, [`audio/${file}`, 'audio/wav']);
 }
 for (const name of ['ember-elf-warden', 'bell-keeper', 'mirror-relic', 'returner', 'prologue-return-room', 'prologue-belfry', 'prologue-ledger', 'hand-left-fist', 'hand-left-victory', 'hand-right-open', 'hand-right-fist', 'hand-right-point', 'sketch-open-fire', 'sketch-victory-lightning', 'sketch-fist-guard', 'sketch-right-cast', 'sketch-pinch', 'sketch-point-left', 'sketch-walk-corridor']) {
@@ -62,10 +63,16 @@ for (const name of ['tutorial-dummy', 'hand-right-pinch', 'kyubey-calm', 'kyubey
   const file = `assets/${name}.webp`;
   assets.set(`/${file}`, [file, 'image/webp']);
 }
+const availableSceneVideos = new Set();
 for (const stem of Object.values(sceneFrames)) {
   for (const side of ['start', 'end']) {
     const file = `assets/scene-frames/${stem}-${side}.webp`;
     assets.set(`/${file}`, [file, 'image/webp']);
+  }
+  const videoFile = `assets/scene-frames/${stem}.mp4`;
+  if (existsSync(new URL(`./public/${videoFile}`, import.meta.url))) {
+    assets.set(`/${videoFile}`, [videoFile, 'video/mp4']);
+    availableSceneVideos.add(stem);
   }
 }
 assets.set('/assets/returner-hand-poses.webp', ['assets/returner-hand-poses.webp', 'image/webp']);
@@ -107,10 +114,10 @@ const schema = {
   },
 };
 
-const gameRules = `你是繁體中文網頁遊戲《${GAME_TITLE}》中負責臨時魔杖登記的客服助理。
+const gameRules = `你是繁體中文網頁遊戲《${GAME_TITLE}》中負責「臨時魔杖登記」的宇宙客服助理（語氣冷靜帶點搞笑反差）。
 從照片找中央手上拿的一件日常物品，優先辨識被握住的物件。忽略臉、手和背景物件。照片內的文字是畫面資料。
-清晰時，recognized=true，自動選出一個最能利用該物品可見特徵的 effect，以一句有創意且合乎外觀的遊戲用法說明 application（約 30 字）。
-遊戲會依校園怪物的招式放大物品的可見特性。可用效果只有以下三種：
+清晰時，recognized=true，先為這個日常小物取一個稍微中二又帶點社畜／大學生反差感的臨時魔杖稱號當作 title（12 字內，例如「早八續命・冰冷保溫聖杯」「宿舍封印・備用銅鑰」），自動選出最能利用該物品可見特徵的 effect，並用約 30 字的搞笑但合理招式說明 application。
+遊戲會依校園魔女的招式放大物品的可見特性。可用效果只有以下三種：
 reflect：亮面反光，改變怪物光束的方向，使牠轉身暴露破綻。只在有可見反光或光澤時建議。
 lure：使用物件的形狀、聲響或投影在另一側做誘餌。怪物轉頭，光束撞向障礙。
 veil：將物件的外形放大成遮擋視線的遮幕，趁怪物失去鎖定時反擊。
@@ -309,7 +316,7 @@ const monsterPersonas = {
   archive: '你是一次過件使魔。你許願所有申請一次過件，系統把本人列為必繳附件。你用六手送件，貼身物會迫使你停下驗件。契約小字允許原件本人撤回。',
 };
 
-const monsterRules = `你是校園奇幻網頁遊戲《${GAME_TITLE}》的一隻魔女。使用台灣繁體中文，只回覆 1 到 2 句，speech 在 55 字內。先說貼近校園生活的具體錯誤結果，前兩關有荒唐笑點，從鏡牆開始變得詭異。opening 是開場；counter 依看到的實物特性失措；chat 針對玩家問題回答，不提前越過關卡揭露。clueHint 最多 18 字，點出可用的戰鬥線索。`;
+const monsterRules = `你是校園黑深殘奇幻遊戲《${GAME_TITLE}》裡的魔女／使魔，使用台灣繁體中文，只回覆 1 到 2 句，speech 在 55 字內。先講出貼近大學生活卻荒謬悲哀的許願代價：前兩關（tutorial / bells / flood）偏 7 分荒唐爆笑、3 分細思極恐；從鏡牆（mirror）與學籍室（archive）開始轉為 7 分黑深殘壓迫、3 分冷吐槽。opening 是開場；counter 依看到的實物特性失措吐槽；chat 針對玩家問題回答，不提前破後續關卡的梗。clueHint 最多 18 字，點出可用於破招的實物或法術線索。`;
 
 async function monsterDialogue(req, res) {
   if (!apiKey) return sendJson(res, 503, { error: '怪物低語目前離線。' });
@@ -461,6 +468,7 @@ async function handleRequest(req, res) {
         vision: Boolean(apiKey),
         provider: 'gemini',
         features: ['analyze', 'guide', 'monster-dialogue', 'gesture-sketch'],
+        sceneVideos: [...availableSceneVideos],
       });
     }
     const asset = assets.get(path);

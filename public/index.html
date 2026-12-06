@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
-<body data-screen="story">
+<body data-screen="title">
   <main id="game">
     <section class="arena" id="arena" tabindex="-1" data-chapter="bells" data-state="idle" data-fx="none" aria-label="早八鐘樓戰場">
       <div class="arena-vignette"></div>
@@ -25,11 +25,10 @@
       <div class="arena-hud">
         <div class="boss-hud">
           <p id="room-name">早八鐘樓</p>
-          <h2 id="enemy-name">七點五十九分魔女</h2>
+          <h2 id="room-destination">七點五十九分魔女</h2>
         <p id="boss-rule" class="boss-rule" hidden></p>
         <p id="mirror-contacts" class="mirror-contacts" hidden></p>
         <p id="attack-cue" class="attack-cue" hidden></p>
-        <p id="boss-stage" class="boss-stage" hidden></p>
           <div class="boss-windup-wrap" id="boss-windup-wrap">
             <div class="windup-track"><div id="boss-windup-bar" class="windup-fill"></div></div>
             <span id="boss-windup-label" class="windup-label">觀察敵勢</span>
@@ -37,7 +36,7 @@
           <div class="boss-seals" id="boss-seals" role="img" aria-label="七點五十九分魔女剩餘一層封印"><i></i><i hidden></i></div>
         </div>
       </div>
-      <div id="arena-stills" class="cinematic-stills arena-stills" aria-hidden="true" hidden><img alt=""><img alt=""></div>
+      <div id="arena-stills" class="cinematic-stills arena-stills" aria-hidden="true" hidden><img alt=""><img alt=""><video class="still-video" muted playsinline preload="auto" hidden></video></div>
       <div id="mirror-world" class="mirror-world" aria-hidden="true">
         <div class="mirror-world-room"><canvas id="mirror-world-3d"></canvas></div>
         <div class="mirror-world-glass"><img id="mirror-world-echo" src="/assets/mirror-relic.webp" alt=""></div>
@@ -48,6 +47,15 @@
         <img id="enemy-sprite" src="/assets/bell-keeper.webp" alt="" draggable="false">
         <div class="eye-core"></div>
       </div>
+      <section id="enemy-vitals" class="enemy-vitals" aria-label="怪物稱號與血量">
+        <h2 id="enemy-name">七點五十九分魔女</h2>
+        <p id="enemy-epithet"></p>
+        <p id="boss-stage" class="boss-stage" hidden></p>
+        <div class="boss-hp-wrap">
+          <div class="hp-track boss-hp-track"><div id="boss-hp-bar" class="hp-fill boss-hp-fill"></div></div>
+          <span id="boss-hp-text" class="hp-num">180 / 180</span>
+        </div>
+      </section>
       <div class="attendance-echoes" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="contract-ribbons" aria-hidden="true"><i></i><i></i><b id="contract-seal"></b></div>
       <div class="flood-reflection" aria-hidden="true"><img id="flood-echo" src="/assets/drowned-archivist.webp" alt=""></div>
@@ -83,6 +91,18 @@
       <span class="boss-intro-skip">點擊畫面或按空白鍵略過</span>
     </section>
 
+    <section id="transform-splash" class="transform-splash" aria-live="polite" aria-atomic="true" hidden>
+      <div id="transform-stills" class="cinematic-stills" aria-hidden="true">
+        <img alt=""><img alt=""><video class="still-video" muted playsinline preload="auto" hidden></video>
+      </div>
+      <div class="transform-banner">
+        <p class="transform-kicker">臨時契約強制作動 · 全身變身</p>
+        <h2 id="transform-title">正在強制變身為臨時魔法少女……</h2>
+        <p id="transform-sub" class="transform-sub"></p>
+      </div>
+      <span class="boss-intro-skip">點擊畫面或按空白鍵略過</span>
+    </section>
+
     <button class="speaker-shade" id="speaker-shade" aria-label="繼續遊戲" hidden></button>
     <img id="speaker-monster" class="speaker-monster" alt="" hidden>
     <aside class="monster-speech" id="monster-speech" aria-live="polite" hidden>
@@ -95,7 +115,27 @@
         <p id="monster-speech-clue" class="monster-clue" hidden></p>
     </aside>
 
-    <figure class="story-scene" id="story-scene" aria-hidden="true"><img id="story-image" class="scene-change" src="/assets/intro-night-call.webp" alt="" fetchpriority="high"><div id="story-stills" class="cinematic-stills" aria-hidden="true" hidden><img alt=""><img alt=""></div><span class="true-reflection"></span></figure>
+    <figure class="story-scene" id="story-scene">
+      <div class="story-canvas">
+        <img id="story-image" class="scene-change" src="/assets/intro-night-call.webp" alt="" aria-hidden="true" fetchpriority="high">
+        <div id="laptop-popup" class="laptop-popup" hidden>
+          <button id="laptop-popup-close" class="laptop-popup-close" type="button" aria-label="點擊關閉錄取通知視窗">×</button>
+          <p class="laptop-popup-badge">★ 校務夜間支援系統 · 00:01</p>
+          <strong class="laptop-popup-title">恭喜錄取【臨時魔法少女】！</strong>
+          <p class="laptop-popup-copy">已偵測到早八焦慮波動。我們將隨機挑選你身邊的日常雜物配發為魔杖。</p>
+          <p class="laptop-popup-fineprint">※ 按下右上角 × 關閉視窗，即視同「太緊張了同意立刻派員」。</p>
+        </div>
+        <div id="story-stills" class="cinematic-stills" aria-hidden="true" hidden><img alt=""><img alt=""><video class="still-video" muted playsinline preload="auto" hidden></video></div>
+        <span class="true-reflection" aria-hidden="true"></span>
+      </div>
+    </figure>
+    <section id="title-cover" class="title-cover" aria-labelledby="title-hero">
+      <div class="title-crest" aria-hidden="true">✧</div>
+      <p class="title-eyebrow">00:01 · 早八前緊急簽約警報</p>
+      <h2 id="title-hero" class="title-hero">臨時魔法少女</h2>
+      <p class="title-sub">請用你的日常雜物變身！</p>
+      <p class="title-hook">趕報告時手殘關掉奇怪彈窗，醒來卻被宇宙客服強制派班。<br>舉起手邊任何一樣雜物對準鏡頭，趕在早八點名前撤回契約。</p>
+    </section>
     <div id="hand-reflection" class="hand-reflection" aria-hidden="true" hidden>
       <img id="reflection-left" src="/assets/casting-hand.webp" alt="">
       <img id="reflection-right" src="/assets/holding-hand.webp" alt="">
@@ -121,6 +161,22 @@
       <div class="ledger-sign"><span>撤回人</span><strong id="ledger-signature">由本人撤回</strong></div>
       <p class="ledger-stamp" id="ledger-status"></p>
     </article>
+
+    <aside id="fourth-wall-egg" class="fourth-wall-egg" aria-live="polite" hidden>
+      <div class="fourth-wall-screen">
+        <img src="/assets/kyubey-grief.webp" alt="螢幕倒影裡歪頭微笑的 Q 比">
+        <span class="fourth-wall-scan" aria-hidden="true"></span>
+        <span class="fourth-wall-badge">CAM · 00:01</span>
+      </div>
+      <div class="fourth-wall-bubble">
+        <div class="fourth-wall-head">
+          <strong>Q 比</strong>
+          <span>螢幕倒影</span>
+          <button id="fourth-wall-close" class="guide-dismiss" type="button" aria-label="關閉訊息">×</button>
+        </div>
+        <p id="fourth-wall-text">這次算你贏了。不過……剛剛鏡頭裡，你背後那個一直在看螢幕的人，好像已經幫你按了同意喔？</p>
+      </div>
+    </aside>
 
     <div class="first-person" aria-label="第一人稱虛擬雙手">
       <div class="virtual-hand hand-left"><img id="hand-left-sprite" src="/assets/casting-hand.webp" alt=""></div>
@@ -211,17 +267,12 @@
       </div>
     </aside>
 
-    <section class="battle-life" aria-label="雙方血量">
+    <section class="battle-life" aria-label="玩家血量">
       <div class="player-life">
         <span>生命</span>
         <div class="hp-track player-hp-track"><div id="player-hp-bar" class="hp-fill player-hp-fill"></div></div>
         <span id="player-hp-text" class="hp-num">100 / 100</span>
         <div class="hearts visually-hidden" id="hearts" role="img" aria-label="生命 100 / 100"><i></i><i></i><i></i></div>
-      </div>
-      <div class="boss-hp-wrap">
-        <span>對手</span>
-        <div class="hp-track boss-hp-track"><div id="boss-hp-bar" class="hp-fill boss-hp-fill"></div></div>
-        <span id="boss-hp-text" class="hp-num">180 / 180</span>
       </div>
     </section>
 
