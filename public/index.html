@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="拿起手邊的實物，闖過三座地城，找出歸還清冊裡被抹去的名字。">
+  <title>深淵實物煉金師｜歸還清冊</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body data-screen="story">
+  <main id="game">
+    <section class="arena" id="arena" tabindex="-1" data-chapter="bells" data-state="idle" data-fx="none" aria-label="沉鐘廳戰場">
+      <div class="arena-vignette"></div>
+      <div class="corridor-portal" id="corridor-portal" aria-hidden="true">
+        <div class="corridor-world">
+          <div class="corridor-arch"></div>
+          <div class="corridor-glow"></div>
+        </div>
+        <canvas id="corridor-3d" class="corridor-3d"></canvas>
+        <div class="corridor-dust"></div>
+        <div class="corridor-mist"></div>
+      </div>
+      <div class="torch" aria-hidden="true"></div>
+      <div class="arena-hud">
+        <div class="boss-hud">
+          <p id="room-name">沉鐘廳</p>
+          <h2 id="enemy-name">誦名人</h2>
+        <p id="boss-rule" class="boss-rule" hidden></p>
+        <p id="boss-stage" class="boss-stage" hidden></p>
+          <div class="boss-hp-wrap">
+            <div class="hp-track boss-hp-track"><div id="boss-hp-bar" class="hp-fill boss-hp-fill"></div></div>
+            <span id="boss-hp-text" class="hp-num">180 / 180</span>
+          </div>
+          <div class="boss-windup-wrap" id="boss-windup-wrap">
+            <div class="windup-track"><div id="boss-windup-bar" class="windup-fill"></div></div>
+            <span id="boss-windup-label" class="windup-label">觀察敵勢</span>
+          </div>
+          <div class="boss-seals" id="boss-seals" role="img" aria-label="誦名人剩餘一層封印"><i></i><i hidden></i></div>
+        </div>
+      </div>
+      <video id="monster-emerge-video" class="monster-emerge-video" muted playsinline preload="auto" aria-hidden="true" hidden></video>
+      <div class="monster">
+        <div class="eye-aura"></div>
+        <img id="enemy-sprite" src="/assets/bell-keeper.webp" alt="" draggable="false">
+        <div class="eye-core"></div>
+      </div>
+      <div class="flood-reflection" aria-hidden="true"><img id="flood-echo" src="/assets/drowned-archivist.webp" alt=""></div>
+      <div class="target target-left" aria-hidden="true"></div>
+      <div class="target target-right" aria-hidden="true"></div>
+      <div class="sight" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="smoke" aria-hidden="true"></div>
+      <canvas id="effects" aria-hidden="true"></canvas>
+      <img id="flying-artifact" alt="" aria-hidden="true" hidden>
+      <div class="impact" aria-hidden="true"></div>
+      <div class="danger-zone" aria-hidden="true"></div>
+      <span id="aim-reticle" class="aim-reticle" aria-hidden="true" hidden></span>
+      <p class="visually-hidden" id="battle-status" role="status"></p>
+    </section>
+
+    <button class="speaker-shade" id="speaker-shade" aria-label="繼續遊戲" hidden></button>
+    <img id="speaker-monster" class="speaker-monster" alt="" hidden>
+    <aside class="monster-speech" id="monster-speech" aria-live="polite" hidden>
+        <div class="monster-speech-head">
+          <strong id="monster-speech-name">誦名人</strong>
+          <span id="monster-speech-tag" class="monster-tag">低語</span>
+          <button class="guide-dismiss" id="monster-speech-close" type="button" aria-label="收起怪物低語">×</button>
+        </div>
+        <p id="monster-speech-text"></p>
+        <p id="monster-speech-clue" class="monster-clue" hidden></p>
+    </aside>
+
+    <figure class="story-scene" id="story-scene" aria-hidden="true"><img id="story-image" class="scene-change" src="/assets/intro-night-call.webp" alt="" fetchpriority="high"><video id="story-video" class="story-video" muted playsinline preload="auto" aria-hidden="true" hidden></video><span class="true-reflection"></span></figure>
+    <section class="story-caption" id="story-caption" aria-live="polite" aria-atomic="true" hidden>
+      <h2 id="story-title" tabindex="-1"></h2>
+      <p id="story-text"></p>
+      <p id="story-detail"></p>
+    </section>
+    <figure class="return-proof" id="return-proof" hidden>
+      <img id="return-proof-photo" alt="" hidden>
+      <figcaption><span>原件</span><strong id="return-proof-name"></strong></figcaption>
+    </figure>
+    <article class="ending-ledger" id="ending-ledger" aria-labelledby="ledger-title" hidden>
+      <h2 id="ledger-title">失物招領存根</h2>
+      <div class="ledger-entry">
+        <img id="ledger-photo" alt="最初入鏡並完成鑑定的實物" hidden>
+        <span id="ledger-sample" hidden>演練物件</span>
+        <div><p>歸還物</p><strong id="ledger-item"></strong><p id="ledger-use"></p><p>登記日期</p><time id="ledger-date"></time></div>
+      </div>
+      <ul id="ledger-records" aria-label="其他實物的鑑定紀錄" hidden></ul>
+      <div class="ledger-sign"><span>領取人簽名</span><strong id="ledger-signature">與原筆跡相符</strong></div>
+      <p class="ledger-stamp" id="ledger-status"></p>
+    </article>
+
+    <div class="first-person" aria-label="第一人稱虛擬雙手">
+      <div class="virtual-hand hand-left"><img id="hand-left-sprite" src="/assets/casting-hand.webp" alt=""></div>
+      <div class="virtual-hand hand-right">
+        <img id="hand-right-sprite" src="/assets/holding-hand.webp" alt="">
+        <div id="artifact" class="artifact" hidden><img id="artifact-photo" alt="玩家拍攝並裝備的實物"><span id="artifact-name"></span></div>
+      </div>
+    </div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✧</span>
+        <div><h1>深淵實物煉金師</h1><span class="wordmark" lang="en">ABYSSAL ALCHEMIST</span></div>
+      </div>
+      <div class="top-actions">
+        <span class="connection" id="connection">連線檢查中</span>
+        <button class="quiet" id="lens" aria-pressed="false">開鏡</button>
+        <button class="quiet" id="sound" aria-pressed="false">開啟聲音</button>
+        <button class="quiet" id="full" aria-pressed="false">全螢幕</button>
+        <button class="quiet guide-button" id="guide-open" aria-haspopup="dialog" hidden>問燼燈</button>
+      </div>
+    </header>
+    <button id="manuscript-open" class="quiet manuscript-tab" aria-haspopup="dialog" hidden>煉金手稿</button>
+
+    <section class="mirror" id="mirror" aria-label="手部鏡像" hidden>
+      <div class="mirror-feed">
+        <video id="camera" playsinline autoplay muted aria-label="即時手部與物品畫面"></video>
+        <canvas id="landmarks" aria-hidden="true"></canvas>
+        <div class="reticle" aria-hidden="true"><span></span></div>
+      </div>
+      <div class="mirror-status"><span id="tracking" aria-live="polite">啟動攝影機</span><button id="camera-off" class="quiet">關閉鏡頭</button></div>
+    </section>
+
+    <aside class="guide-appearance" id="guide-tip" aria-label="燼燈的提示" data-center="false" hidden>
+      <div class="guide-reflection" aria-hidden="true"><img id="guide-reflection-image" alt=""></div>
+      <img class="guide-portrait" src="/assets/ember-elf-silver-calm.webp" alt="披斗篷、提燈的銀髮精靈燼燈" decoding="async">
+      <div class="guide-speech">
+        <button class="guide-dismiss" id="tip-close" aria-label="收起提示">×</button>
+        <p class="guide-name">燼燈</p>
+        <div role="status" aria-atomic="true">
+          <h2 id="tip-heading"></h2>
+          <p id="tip-text"></p>
+          <p id="tip-detail" hidden></p>
+        </div>
+      </div>
+    </aside>
+
+    <nav class="stage-actions" id="panel" aria-label="遊戲操作"></nav>
+
+    <aside class="embrace-hint" id="embrace-hint" hidden>
+      <div class="embrace-poses" aria-hidden="true">
+        <span>←</span><canvas id="embrace-left" width="132" height="132"></canvas>
+        <canvas id="embrace-right" width="132" height="132"></canvas><span>→</span>
+      </div>
+      <p id="embrace-instruction" role="status"></p>
+    </aside>
+
+    <aside id="inner-thought" class="inner-thought" aria-live="polite" hidden>
+      <span class="thought-label">內心低語</span>
+      <p id="thought-text"></p>
+    </aside>
+
+    <aside id="gesture-hint" class="gesture-hint parchment-card" aria-label="羊皮紙手勢素描提示" hidden>
+      <div class="parchment-head">
+        <span>煉金手稿</span>
+        <span id="gesture-ai-badge" class="parchment-seal">墨線草圖</span>
+      </div>
+      <div class="parchment-art">
+        <img id="gesture-ai-img" alt="" decoding="async" hidden>
+        <canvas id="gesture-first" width="120" height="120" aria-hidden="true"></canvas>
+        <svg id="gesture-ai-first" viewBox="0 0 100 100" aria-hidden="true" hidden></svg>
+        <canvas id="gesture-second" width="120" height="120" aria-hidden="true" hidden></canvas>
+        <svg id="gesture-ai-second" viewBox="0 0 100 100" aria-hidden="true" hidden></svg>
+      </div>
+      <p id="gesture-caption"></p>
+    </aside>
+
+    <footer class="combat-controls" hidden>
+      <div class="player-life">
+        <span>生命</span>
+        <div class="hp-track player-hp-track"><div id="player-hp-bar" class="hp-fill player-hp-fill"></div></div>
+        <span id="player-hp-text" class="hp-num">100 / 100</span>
+        <div class="hearts visually-hidden" id="hearts" role="img" aria-label="生命 100 / 100"><i></i><i></i><i></i></div>
+      </div>
+      <div class="combat-center">
+        <div class="charge-hud" id="charge-hud">
+          <span id="charge-label" class="charge-label">✊ 雙拳防禦姿態</span>
+          <div class="charge-track"><div id="charge-bar" class="charge-fill"></div></div>
+        </div>
+        <div class="combat-buttons" id="combat-buttons"></div>
+      </div>
+      <div class="combat-utility">
+        <button class="quiet" id="use-consumable" type="button">使用實物 (2)</button>
+        <button class="quiet" id="hand-mode" aria-pressed="false">雙手蓄力</button>
+        <button class="quiet" id="retreat">撤回</button>
+      </div>
+    </footer>
+
+    <div id="scene-veil" class="scene-veil" aria-hidden="true"></div>
+    <input id="upload" type="file" accept="image/*" hidden>
+
+    <dialog id="manuscript" class="manuscript" aria-labelledby="manuscript-title">
+      <img src="/assets/handheld-manuscript.webp" alt="" class="manuscript-prop">
+      <section class="manuscript-paper">
+        <div class="manuscript-content">
+          <p id="manuscript-chapter"></p>
+          <h2 id="manuscript-title">煉金手稿</h2>
+          <p id="manuscript-rule"></p>
+          <ul id="manuscript-spells"></ul>
+          <p class="manuscript-key">右手張掌施放。單手時，蓄力後捏合施放。</p>
+          <p class="manuscript-key">握拳防禦 · 未蓄力時捏合使用實物（雙手模式用右手）</p>
+        </div>
+        <div class="manuscript-dismiss">
+          <div class="manuscript-pinch" aria-hidden="true">
+            <canvas id="manuscript-pinch-left" width="132" height="132"></canvas>
+            <span class="manuscript-pinch-plus">+</span>
+            <canvas id="manuscript-pinch-right" width="132" height="132"></canvas>
+          </div>
+          <button id="manuscript-close" class="action" type="button" autofocus>單手捏合收起</button>
+        </div>
+      </section>
+    </dialog>
+    <dialog class="guide" id="guide" aria-labelledby="guide-title">
+      <div class="guide-heading">
+        <div class="guide-identity"><img src="/assets/ember-elf-silver-calm.webp" alt="" loading="lazy"><h2 id="guide-title">問燼燈</h2></div>
+        <button class="quiet" id="guide-close">關閉</button>
+      </div>
+      <div class="conversation" id="conversation" role="log" aria-label="對話"></div>
+      <form id="guide-form">
+        <label for="guide-question">你想問什麼？</label>
+        <div class="question-row">
+          <input id="guide-question" maxlength="240" required placeholder="例如，我該在什麼時候張掌？">
+          <button class="action primary" type="submit">送出</button>
+        </div>
+      </form>
+    </dialog>
+
+  </main>
+  <noscript>請啟用 JavaScript 以遊玩。</noscript>
+</body>
+</html>
