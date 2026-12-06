@@ -2483,12 +2483,11 @@ function enterFinalStage() {
     const preload = new Image();
     preload.src = `/assets/${image}.webp`;
   }
-  equip();
+  screen('equipped', '');
   hideInnerThought();
   panel.hidden = true;
   playStills(arenaStills, 'door', () => {
-    panel.hidden = false;
-    showInnerThought(finalChapter.arrival, 7800);
+    if (finalActive && document.body.dataset.screen === 'equipped') equip();
   });
 }
 
