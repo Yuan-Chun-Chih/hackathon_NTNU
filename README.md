@@ -46,5 +46,5 @@ docker compose down              # 停掉，不影響 pnpm dev
 - 靜態檔目前沒有版本雜湊，Cloudflare 會快取 `.js`、`.css`、`.webp`、`.mp4`。只改前端後若看到舊檔，到 Cloudflare 後台 Purge cache。
 - `/api/*` 會比對 `Origin` 與 `Host`（`server.js` 的 `readJson`）。若 tunnel 改寫了 Host，或反代沒保留它，每個 API 都會回 403「請從遊戲頁面送出資料。」。
 - `docker compose up --build` 與 `pnpm dev` 互不干擾：前者跑 `0.0.0.0:4173` 的容器，後者跑 `127.0.0.1` 與 `::1` 的本機行程。
-- `docker compose logs -f tunnel` 出現 `Registered tunnel connection` 才代表隧道通了。若看到 `Allow outbound QUIC traffic on port 7844`，代表該網路封了 UDP 7844，cloudflared 會自動退回 http2；連線一直重試時可在 `compose.yaml` 的 command 加上 `--protocol http2`。
+- `docker compose logs -f tunnel` 出現 `Registered tunnel connection` 才代表隧道通了。這個網路環境的 UDP 7844 會讓 quic 連線反覆中斷（`CRYPTO_ERROR 0x178`），所以 `compose.yaml` 固定加 `--protocol http2` 走 TCP；若主機網路不封 UDP 7844，拿掉那個參數可以回到 quic。
 - `magical-girl-art/` 與 `video-keyframes/` 是產圖工作區，不進 image，也不對外提供。

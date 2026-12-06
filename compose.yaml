@@ -25,9 +25,9 @@ services:
   tunnel:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
-    # 若主機的 UDP 7844 被封鎖，cloudflared 會自動退回 http2；
-    # 連線一直抖動時可在此加 `--protocol http2` 固定走 TCP。
-    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_KEY:?CLOUDFLARE_TUNNEL_KEY 未設定，請寫進 .env}
+    # 固定走 http2（TCP 7844）：這個網路環境的 UDP 7844 會讓 quic 連線反覆
+    # `CRYPTO_ERROR 0x178` 中斷，改用 http2 後四條連線都穩定。
+    command: tunnel --no-autoupdate --protocol http2 run --token ${CLOUDFLARE_TUNNEL_KEY:?CLOUDFLARE_TUNNEL_KEY 未設定，請寫進 .env}
     depends_on:
       app:
         condition: service_healthy
